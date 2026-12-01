@@ -33,7 +33,8 @@ String friendlyError(Object e) {
   return s.replaceFirst('Exception: ', '');
 }
 
-const _loanSelect = '*, product:loan_products(name), member:profiles!loans_member_id_fkey(id, full_name, phone, member_number, avatar_url)';
+const _loanSelect =
+    '*, product:loan_products(name), member:profiles!loans_member_id_fkey(id, full_name, phone, member_number, avatar_url)';
 const _txSelect = '*, member:profiles!transactions_member_id_fkey(full_name, member_number)';
 
 class Api {
@@ -46,8 +47,7 @@ class Api {
     required String password,
     required String fullName,
     required String phone,
-  }) =>
-      sb.auth.signUp(email: email.trim(), password: password, data: {'full_name': fullName, 'phone': phone});
+  }) => sb.auth.signUp(email: email.trim(), password: password, data: {'full_name': fullName, 'phone': phone});
 
   static Future<void> resetPassword(String email) => sb.auth.resetPasswordForEmail(email.trim());
 
@@ -67,8 +67,7 @@ class Api {
   static Future<String> uploadAvatar(Uint8List bytes, String ext) async {
     final uid = currentUserId!;
     final path = '$uid/avatar_${DateTime.now().millisecondsSinceEpoch}.$ext';
-    await sb.storage.from('avatars').uploadBinary(path, bytes,
-        fileOptions: FileOptions(upsert: true, contentType: 'image/$ext'));
+    await sb.storage.from('avatars').uploadBinary(path, bytes, fileOptions: FileOptions(upsert: true, contentType: 'image/$ext'));
     final url = sb.storage.from('avatars').getPublicUrl(path);
     await updateProfile(uid, {'avatar_url': url});
     return url;
@@ -187,15 +186,18 @@ class Api {
     String? guarantorName,
     String? guarantorPhone,
   }) async {
-    final r = await sb.rpc('request_loan', params: {
-      'p_product': productId,
-      'p_amount': amount,
-      'p_months': months,
-      'p_purpose': purpose,
-      'p_monthly_income': monthlyIncome,
-      'p_guarantor_name': guarantorName,
-      'p_guarantor_phone': guarantorPhone,
-    });
+    final r = await sb.rpc(
+      'request_loan',
+      params: {
+        'p_product': productId,
+        'p_amount': amount,
+        'p_months': months,
+        'p_purpose': purpose,
+        'p_monthly_income': monthlyIncome,
+        'p_guarantor_name': guarantorName,
+        'p_guarantor_phone': guarantorPhone,
+      },
+    );
     refreshData();
     return Loan.fromJson(Map<String, dynamic>.from(r));
   }
@@ -211,10 +213,7 @@ class Api {
   }
 
   static Future<void> disburseLoan(String id, DateTime? firstDue) async {
-    await sb.rpc('disburse_loan', params: {
-      'p_loan': id,
-      'p_first_due': firstDue?.toIso8601String().substring(0, 10),
-    });
+    await sb.rpc('disburse_loan', params: {'p_loan': id, 'p_first_due': firstDue?.toIso8601String().substring(0, 10)});
     refreshData();
   }
 
@@ -238,15 +237,18 @@ class Api {
     required String provider,
     String? phone,
   }) async {
-    final r = await sb.functions.invoke('maishapay-init', body: {
-      'purpose': purpose,
-      'account_id': accountId,
-      'loan_id': loanId,
-      'amount': amount,
-      'channel': channel,
-      'provider': provider,
-      'phone': phone,
-    });
+    final r = await sb.functions.invoke(
+      'maishapay-init',
+      body: {
+        'purpose': purpose,
+        'account_id': accountId,
+        'loan_id': loanId,
+        'amount': amount,
+        'channel': channel,
+        'provider': provider,
+        'phone': phone,
+      },
+    );
     return Payment.fromJson(Map<String, dynamic>.from(r.data['payment']));
   }
 
@@ -293,8 +295,7 @@ class Api {
     return Map<String, dynamic>.from(r.data);
   }
 
-  static Future<Map<String, dynamic>> dashboard() async =>
-      Map<String, dynamic>.from(await sb.rpc('dashboard_stats'));
+  static Future<Map<String, dynamic>> dashboard() async => Map<String, dynamic>.from(await sb.rpc('dashboard_stats'));
 
   // --------------------------------------------------------- Notifications
   static Stream<List<AppNotification>> notificationsStream() => sb
@@ -315,16 +316,60 @@ class Api {
     return (r as num).toInt();
   }
 
-  static Future<void> saveDeviceToken(String token, String platform) async {
-    final uid = currentUserId;
-    if (uid == null) return;
-    await sb.from('device_tokens').upsert({
-      'token': token,
-      'user_id': uid,
-      'platform': platform,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    });
+  static Future<Map<String, dynamic>> badgeCounts() async => Map<String, dynamic>.from(await sb.rpc('badge_counts'));
+
+  // ---------------------------------------------------------------- Caisse
+  static Future<Map<String, dynamic>?> cashSummary([String? sessionId]) async {
+    final r = await sb.rpc('cash_session_summary', params: {'p_session': sessionId});
+    return r == null ? null : Map<String, dynamic>.from(r);
   }
 
-  static Future<void> deleteDeviceToken(String token) => sb.from('device_tokens').delete().eq('token', token);
+  static Future<void> openCash(double cdf, double usd) async {
+    await sb.rpc('open_cash_session', params: {'p_opening_cdf': cdf, 'p_opening_usd': usd});
+    refreshData();
+  }
+
+  static Future<void> closeCash(double cdf, double usd, String? note) async {
+    await sb.rpc('close_cash_session', params: {'p_counted_cdf': cdf, 'p_counted_usd': usd, 'p_note': note});
+    refreshData();
+  }
+
+  static Future<List<Map<String, dynamic>>> cashSessions({int limit = 30}) async {
+    final r = await sb
+        .from('cash_sessions')
+        .select('*, agent:profiles!cash_sessions_agent_id_fkey(full_name)')
+        .order('opened_at', ascending: false)
+        .limit(limit);
+    return List<Map<String, dynamic>>.from(r);
+  }
+
+  static Future<List<Txn>> cashTransactions(String agentId, DateTime from, DateTime? to) async {
+    var q = sb
+        .from('transactions')
+        .select(_txSelect)
+        .eq('performed_by', agentId)
+        .eq('method', 'cash')
+        .gte('created_at', from.toUtc().toIso8601String());
+    if (to != null) q = q.lte('created_at', to.toUtc().toIso8601String());
+    final r = await q.order('created_at', ascending: false).limit(500);
+    return r.map(Txn.fromJson).toList();
+  }
+
+  // ----------------------------------------------------------- Statistiques
+  static String _d(DateTime d) => d.toIso8601String().substring(0, 10);
+
+  static Future<Map<String, dynamic>> statsReport(DateTime from, DateTime to) async =>
+      Map<String, dynamic>.from(await sb.rpc('stats_report', params: {'p_from': _d(from), 'p_to': _d(to)}));
+
+  static Future<List<Txn>> transactionsBetween(DateTime from, DateTime to, {String? memberId, String? accountId}) async {
+    var q = sb
+        .from('transactions')
+        .select(_txSelect)
+        .gte('created_at', from.toUtc().toIso8601String())
+        .lt('created_at', to.add(const Duration(days: 1)).toUtc().toIso8601String());
+    if (memberId != null) q = q.eq('member_id', memberId);
+    if (accountId != null) q = q.eq('account_id', accountId);
+    final r = await q.order('created_at', ascending: false).limit(5000);
+    return r.map(Txn.fromJson).toList();
+  }
 }

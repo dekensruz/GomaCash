@@ -1,7 +1,7 @@
 // Déclenchée par la base (trigger pg_net) à chaque nouvelle notification.
-// Envoie le message sur les canaux demandés en respectant les préférences du membre.
+// Envoie l'e-mail et le message WhatsApp en respectant les préférences de l'utilisateur.
 import { adminClient, env, error, handle, json } from "../_shared/http.ts";
-import { sendEmail, sendPush, sendWhatsApp } from "../_shared/channels.ts";
+import { sendEmail, sendWhatsApp } from "../_shared/channels.ts";
 
 Deno.serve(handle(async (req) => {
   if (req.headers.get("x-webhook-secret") !== env("NOTIFY_WEBHOOK_SECRET")) {
@@ -21,24 +21,8 @@ Deno.serve(handle(async (req) => {
 
   const tasks: Promise<void>[] = [];
 
-  // PUSH
-  if (channels.includes("push")) {
-    tasks.push((async () => {
-      if (!p.notify_push) { update.push_status = "disabled"; return; }
-      const { data: tokens } = await db.from("device_tokens").select("token").eq("user_id", p.id);
-      const list = (tokens ?? []).map((t) => t.token as string);
-      if (!list.length) { update.push_status = "no_device"; return; }
-      try {
-        const data: Record<string, string> = { notification_id: n.id, type: n.type };
-        for (const [k, v] of Object.entries(n.data ?? {})) data[k] = String(v);
-        const r = await sendPush(list, n.title, n.body, data);
-        if (r.invalidTokens.length) await db.from("device_tokens").delete().in("token", r.invalidTokens);
-        update.push_status = r.sent > 0 ? "sent" : `failed: ${r.errors[0] ?? "jeton invalide"}`;
-      } catch (e) {
-        update.push_status = `failed: ${(e as Error).message}`.slice(0, 500);
-      }
-    })());
-  }
+  // PUSH : affichée par l'application (Realtime / tâche de fond), rien à envoyer ici
+  if (channels.includes("push")) update.push_status = p.notify_push ? "in_app" : "disabled";
 
   // E-MAIL
   if (channels.includes("email")) {

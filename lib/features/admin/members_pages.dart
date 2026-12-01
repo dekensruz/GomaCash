@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/export/exporter.dart';
 import '../../core/format.dart';
+import '../../core/notifications.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api.dart';
 import '../../models/models.dart';
 import '../client/loans_pages.dart' show LoanCard;
+import '../client/savings_page.dart' show exportStatement, showTxnDetails;
 import 'admin_shell.dart';
 
 // ================================================================ Liste
@@ -22,74 +25,210 @@ class _MembersPageState extends State<MembersPage> {
   String _search = '';
   int _key = 0;
 
+  Future<void> _export() async {
+    await runAction(context, () async {
+      final list = await Api.members(status: _status, search: _search);
+      await Exporter.csv(
+        'membres_${Exporter.stamp()}',
+        ['N° membre', 'Nom', 'Téléphone', 'E-mail', 'Adresse', 'Profession', 'Rôle', 'Statut', 'Inscrit le'],
+        [
+          for (final m in list)
+            [
+              m.memberNumber,
+              m.fullName,
+              m.phone,
+              m.email,
+              m.address,
+              m.occupation,
+              roleLabels[m.role],
+              memberStatusLabels[m.status],
+              dateShort(m.createdAt),
+            ],
+        ],
+      );
+    }, success: 'Liste exportée');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     return AdminPage(
-      title: 'Membres',
       scroll: false,
+      subtitle: 'Validez les adhésions, gérez les comptes et les opérations au guichet.',
       actions: [
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+        HeaderButton(label: 'Exporter', icon: Icons.download_rounded, onPressed: _export),
+        HeaderButton(
+          label: 'Inscrire un membre',
+          icon: Icons.person_add_alt_1_rounded,
+          primary: true,
           onPressed: () => context.go('/admin/members/new'),
-          icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
-          label: const Text('Inscrire'),
         ),
       ],
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TextField(
-          decoration: const InputDecoration(
-            hintText: 'Rechercher (nom, téléphone, n° membre)',
-            prefixIcon: Icon(Icons.search_rounded),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: wide ? 340 : double.infinity,
+                child: TextField(
+                  decoration: const InputDecoration(
+                    hintText: 'Rechercher un nom, un téléphone, un n°…',
+                    prefixIcon: Icon(Icons.search_rounded),
+                    isDense: true,
+                  ),
+                  onSubmitted: (v) => setState(() {
+                    _search = v;
+                    _key++;
+                  }),
+                ),
+              ),
+              ListenableBuilder(
+                listenable: NotificationCenter.instance,
+                builder: (context, _) => PillTabs<String?>(
+                  selected: _status,
+                  onChanged: (v) => setState(() {
+                    _status = v;
+                    _key++;
+                  }),
+                  items: [
+                    (null, 'Tous', 0),
+                    ('pending', 'En attente', NotificationCenter.instance.count('pending_members')),
+                    ('active', 'Actifs', 0),
+                    ('suspended', 'Suspendus', 0),
+                  ],
+                ),
+              ),
+            ],
           ),
-          onSubmitted: (v) => setState(() {
-            _search = v;
-            _key++;
-          }),
-        ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, children: [
-          for (final (v, l) in [(null, 'Tous'), ('pending', 'En attente'), ('active', 'Actifs'), ('suspended', 'Suspendus')])
-            ChoiceChip(
-              label: Text(l),
-              selected: _status == v,
-              onSelected: (_) => setState(() {
-                _status = v;
-                _key++;
-              }),
-            ),
-        ]),
-        const SizedBox(height: 12),
-        Expanded(
-          child: AsyncView<List<Profile>>(
-            key: ValueKey(_key),
-            load: () => Api.members(status: _status, search: _search),
-            builder: (context, members, reload) => members.isEmpty
-                ? const EmptyState(icon: Icons.people_outline_rounded, title: 'Aucun membre trouvé')
-                : RefreshIndicator(
-                    onRefresh: reload,
-                    child: Card(
-                      child: ListView.separated(
-                        itemCount: members.length,
-                        separatorBuilder: (_, _) => const Divider(),
-                        itemBuilder: (context, i) {
-                          final m = members[i];
-                          return ListTile(
-                            onTap: () => context.go('/admin/members/${m.id}'),
-                            leading: Avatar(name: m.displayName, url: m.avatarUrl, size: 40),
-                            title: Text(m.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                            subtitle: Text('${m.memberNumber} · ${m.phone ?? m.email ?? ''}'),
-                            trailing: m.isStaff
-                                ? StatusChip(roleLabels[m.role]!, color: AppColors.info)
-                                : StatusChip(memberStatusLabels[m.status]!, color: StatusChip.generic(m.status)),
-                          );
-                        },
+          const SizedBox(height: 16),
+          Expanded(
+            child: AsyncView<List<Profile>>(
+              key: ValueKey(_key),
+              load: () => Api.members(status: _status, search: _search),
+              builder: (context, members, reload) => members.isEmpty
+                  ? const EmptyState(icon: Icons.people_outline_rounded, title: 'Aucun membre trouvé')
+                  : AppCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          if (wide) const _HeaderRow(cells: [('Membre', 3), ('Téléphone', 2), ('Inscrit le', 2), ('Statut', 2)]),
+                          Expanded(
+                            child: RefreshIndicator(
+                              onRefresh: reload,
+                              child: ListView.separated(
+                                itemCount: members.length,
+                                separatorBuilder: (_, _) => const Divider(),
+                                itemBuilder: (context, i) => _MemberRow(m: members[i], wide: wide),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderRow extends StatelessWidget {
+  const _HeaderRow({required this.cells});
+  final List<(String, int)> cells;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      decoration: const BoxDecoration(
+        color: AppColors.bg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
+        children: [
+          for (final (label, flex) in cells)
+            Expanded(
+              flex: flex,
+              child: Text(
+                label.toUpperCase(),
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 0.6),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberRow extends StatelessWidget {
+  const _MemberRow({required this.m, required this.wide});
+  final Profile m;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = m.isStaff
+        ? StatusChip(roleLabels[m.role]!, color: AppColors.info)
+        : StatusChip(memberStatusLabels[m.status]!, color: StatusChip.generic(m.status));
+    final ident = Row(
+      children: [
+        Avatar(name: m.displayName, url: m.avatarUrl, size: 38),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                m.displayName,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                wide ? m.memberNumber : '${m.memberNumber} · ${m.phone ?? ''}',
+                style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
-      ]),
+      ],
+    );
+    return InkWell(
+      onTap: () => context.go('/admin/members/${m.id}'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: wide
+            ? Row(
+                children: [
+                  Expanded(flex: 3, child: ident),
+                  Expanded(
+                    flex: 2,
+                    child: Text(m.phone ?? '—', style: const TextStyle(color: AppColors.body)),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(dateShort(m.createdAt), style: const TextStyle(color: AppColors.body)),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Align(alignment: Alignment.centerLeft, child: status),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: ident),
+                  status,
+                ],
+              ),
+      ),
     );
   }
 }
@@ -120,48 +259,62 @@ class MemberDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPage(
-      title: 'Fiche membre',
-      actions: [TextButton.icon(onPressed: () => context.go('/admin/members'), icon: const Icon(Icons.arrow_back), label: const Text('Membres'))],
+      actions: [HeaderButton(label: 'Membres', icon: Icons.arrow_back_rounded, onPressed: () => context.go('/admin/members'))],
       child: AsyncView<_MemberData>(
         load: _load,
         builder: (context, d, _) {
           final m = d.profile;
           final me = AppSession.instance.profile!;
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            PaddedCard(
-              padding: const EdgeInsets.all(20),
-              child: Wrap(
-                spacing: 20,
-                runSpacing: 16,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Avatar(name: m.displayName, url: m.avatarUrl, size: 64),
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(m.displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          final wide = MediaQuery.sizeOf(context).width >= 1100;
+          final header = AppCard(
+            child: Wrap(
+              spacing: 20,
+              runSpacing: 16,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Avatar(name: m.displayName, url: m.avatarUrl, size: 68),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(m.displayName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                    const SizedBox(height: 2),
                     Text('${m.memberNumber} · ${roleLabels[m.role]}', style: const TextStyle(color: AppColors.muted)),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     StatusChip(memberStatusLabels[m.status]!, color: StatusChip.generic(m.status)),
-                  ]),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
                     if (m.status != 'active')
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                        onPressed: () => runAction(context, () => Api.setMemberStatus(m.id, 'active'),
-                            success: 'Membre activé — comptes ouverts'),
-                        icon: const Icon(Icons.verified_rounded, size: 20),
-                        label: const Text('Valider l\'adhésion'),
+                      HeaderButton(
+                        label: 'Valider l\'adhésion',
+                        icon: Icons.verified_rounded,
+                        primary: true,
+                        onPressed: () => runAction(
+                          context,
+                          () => Api.setMemberStatus(m.id, 'active'),
+                          success: 'Membre activé — comptes ouverts et membre notifié',
+                        ),
                       ),
                     if (m.status == 'active' && m.id != me.id)
                       OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: AppColors.danger),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42), foregroundColor: AppColors.danger),
                         onPressed: () async {
-                          if (await confirm(context, 'Suspendre ce membre ?', 'Il ne pourra plus effectuer d\'opérations.',
-                                  danger: true) &&
+                          if (await confirm(
+                                context,
+                                'Suspendre ce membre ?',
+                                'Il ne pourra plus effectuer d\'opérations.',
+                                danger: true,
+                                ok: 'Suspendre',
+                              ) &&
                               context.mounted) {
                             await runAction(context, () => Api.setMemberStatus(m.id, 'suspended'), success: 'Membre suspendu');
                           }
                         },
-                        icon: const Icon(Icons.block_rounded, size: 20),
+                        icon: const Icon(Icons.block_rounded, size: 18),
                         label: const Text('Suspendre'),
                       ),
                     if (me.isAdmin && m.id != me.id)
@@ -172,134 +325,187 @@ class MemberDetailPage extends StatelessWidget {
                           for (final r in roleLabels.entries)
                             PopupMenuItem(value: r.key, enabled: r.key != m.role, child: Text(r.value)),
                         ],
-                        child: const Chip(avatar: Icon(Icons.badge_outlined, size: 18), label: Text('Rôle')),
+                        child: IgnorePointer(
+                          child: HeaderButton(label: 'Rôle', icon: Icons.admin_panel_settings_outlined, onPressed: () {}),
+                        ),
                       ),
-                  ]),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
-            const SectionTitle('Informations'),
-            PaddedCard(
-              child: Column(children: [
-                InfoRow('Téléphone', m.phone ?? '—'),
-                InfoRow('E-mail', m.email ?? '—'),
-                InfoRow('Adresse', m.address ?? '—'),
-                InfoRow('Profession', m.occupation ?? '—'),
-                InfoRow('Pièce d\'identité', m.idNumber ?? '—'),
-                InfoRow('Inscrit le', dateShort(m.createdAt)),
-              ]),
-            ),
-            const SectionTitle('Comptes d\'épargne'),
-            if (d.accounts.isEmpty)
-              const PaddedCard(
-                  child: Text('Les comptes seront créés à la validation de l\'adhésion.', style: TextStyle(color: AppColors.muted)))
-            else
-              Wrap(spacing: 12, runSpacing: 12, children: [
+          );
+
+          final accounts = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle('Comptes d\'épargne'),
+              if (d.accounts.isEmpty)
+                const AppCard(
+                  child: Text(
+                    'Les comptes seront ouverts à la validation de l\'adhésion.',
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                )
+              else
                 for (final a in d.accounts)
-                  SizedBox(
-                    width: 320,
-                    child: PaddedCard(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(a.accountNumber, style: const TextStyle(color: AppColors.muted)),
-                        const SizedBox(height: 4),
-                        Text(money(a.balance, a.currency), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 12),
-                        Row(children: [
-                          Expanded(
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
-                              onPressed: m.isActive ? () => _movement(context, a, deposit: true) : null,
-                              child: const Text('Dépôt'),
-                            ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              IconTile(
+                                Icons.account_balance_wallet_rounded,
+                                color: a.currency == 'USD' ? AppColors.primary : AppColors.success,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Épargne ${a.currency}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    Text(a.accountNumber, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                money(a.balance, a.currency),
+                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
-                              onPressed: m.isActive ? () => _movement(context, a, deposit: false) : null,
-                              child: const Text('Retrait'),
-                            ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              HeaderButton(
+                                label: 'Dépôt',
+                                icon: Icons.south_west_rounded,
+                                primary: true,
+                                onPressed: m.isActive ? () => _movement(context, a, deposit: true) : null,
+                              ),
+                              HeaderButton(
+                                label: 'Retrait',
+                                icon: Icons.north_east_rounded,
+                                onPressed: m.isActive ? () => _movement(context, a, deposit: false) : null,
+                              ),
+                              HeaderButton(
+                                label: 'Relevé',
+                                icon: Icons.download_rounded,
+                                onPressed: () => exportStatement(context, a, memberName: m.displayName),
+                              ),
+                            ],
                           ),
-                        ]),
-                      ]),
+                        ],
+                      ),
                     ),
                   ),
-              ]),
-            const SectionTitle('Crédits'),
-            if (d.loans.isEmpty)
-              const PaddedCard(child: Text('Aucun crédit.', style: TextStyle(color: AppColors.muted)))
-            else
-              for (final l in d.loans)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: LoanCard(loan: l, onTap: () => context.go('/admin/loans/${l.id}')),
+            ],
+          );
+
+          final info = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle('Informations'),
+              AppCard(
+                child: Column(
+                  children: [
+                    InfoRow('Téléphone', m.phone ?? '—'),
+                    InfoRow('E-mail', m.email ?? '—'),
+                    InfoRow('Adresse', m.address ?? '—'),
+                    InfoRow('Profession', m.occupation ?? '—'),
+                    InfoRow('Pièce d\'identité', m.idNumber ?? '—'),
+                    InfoRow('Inscrit le', dateShort(m.createdAt)),
+                  ],
                 ),
-            const SectionTitle('Dernières opérations'),
-            if (d.txns.isEmpty)
-              const PaddedCard(child: Text('Aucune opération.', style: TextStyle(color: AppColors.muted)))
-            else
-              PaddedCard(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Column(children: [
-                  for (final t in d.txns)
-                    TxnTile(
-                      title: t.description ?? txTypeLabels[t.type]!,
-                      subtitle: '${t.reference} · ${dateTime(t.createdAt)}',
-                      amount: t.amount,
-                      currency: t.currency,
-                      credit: t.isCredit,
-                    ),
-                ]),
               ),
-          ]);
+            ],
+          );
+
+          final activity = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle('Crédits'),
+              if (d.loans.isEmpty)
+                const AppCard(
+                  child: Text('Aucun crédit.', style: TextStyle(color: AppColors.muted)),
+                )
+              else
+                for (final l in d.loans)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: LoanCard(loan: l, onTap: () => context.go('/admin/loans/${l.id}')),
+                  ),
+              const SectionTitle('Dernières opérations'),
+              if (d.txns.isEmpty)
+                const AppCard(
+                  child: Text('Aucune opération.', style: TextStyle(color: AppColors.muted)),
+                )
+              else
+                AppCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: Column(
+                    children: [
+                      for (final (i, t) in d.txns.indexed) ...[
+                        if (i > 0) const Divider(indent: 56),
+                        TxnTile(
+                          type: t.type,
+                          title: t.description ?? txTypeLabels[t.type]!,
+                          subtitle: '${t.reference} · ${dateTime(t.createdAt)}',
+                          amount: t.amount,
+                          currency: t.currency,
+                          credit: t.isCredit,
+                          onTap: () => showTxnDetails(context, t),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Column(children: [accounts, info])),
+                    const SizedBox(width: 24),
+                    Expanded(child: activity),
+                  ],
+                )
+              else ...[
+                accounts,
+                info,
+                activity,
+              ],
+            ],
+          );
         },
       ),
     );
   }
 
   Future<void> _movement(BuildContext context, SavingsAccount a, {required bool deposit}) async {
-    final amount = TextEditingController();
-    final note = TextEditingController();
-    final form = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(deposit ? 'Dépôt en espèces' : 'Retrait en espèces'),
-        content: Form(
-          key: form,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Compte ${a.accountNumber} · solde ${money(a.balance, a.currency)}',
-                style: const TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: amount,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: 'Montant (${a.currency})'),
-              validator: amountField,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(controller: note, decoration: const InputDecoration(labelText: 'Libellé (facultatif)')),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-          TextButton(
-            onPressed: () {
-              if (form.currentState!.validate()) Navigator.pop(c, true);
-            },
-            child: const Text('Valider'),
-          ),
-        ],
-      ),
+    final r = await askAmount(
+      context,
+      title: deposit ? 'Dépôt en espèces' : 'Retrait en espèces',
+      currency: a.currency,
+      subtitle: 'Compte ${a.accountNumber} · solde ${money(a.balance, a.currency)}',
+      max: deposit ? null : a.balance,
+      withNote: true,
     );
-    if (ok != true || !context.mounted) return;
-    final value = parseAmount(amount.text);
-    final label = note.text.trim().isEmpty ? null : note.text.trim();
+    if (r == null || !context.mounted) return;
     await runAction(
       context,
-      () => deposit ? Api.staffDeposit(a.id, value, label) : Api.staffWithdraw(a.id, value, label),
-      success: deposit ? 'Dépôt enregistré' : 'Retrait enregistré',
+      () => deposit ? Api.staffDeposit(a.id, r.amount, r.note) : Api.staffWithdraw(a.id, r.amount, r.note),
+      success: deposit ? 'Dépôt enregistré — membre notifié' : 'Retrait enregistré — membre notifié',
     );
   }
 }
@@ -324,78 +530,102 @@ class _NewMemberPageState extends State<NewMemberPage> {
   @override
   Widget build(BuildContext context) {
     return AdminPage(
-      title: 'Inscrire un membre',
-      child: Constrained(
-        maxWidth: 560,
+      subtitle: 'Pour les membres sans smartphone. Un mot de passe temporaire est généré.',
+      actions: [HeaderButton(label: 'Membres', icon: Icons.arrow_back_rounded, onPressed: () => context.go('/admin/members'))],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620),
         child: Form(
           key: _form,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text(
-              'Pour les membres sans smartphone. Un compte est créé avec un mot de passe temporaire '
-              'que le membre pourra changer.',
-              style: TextStyle(color: AppColors.muted),
-            ),
-            const SizedBox(height: 20),
-            TextFormField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet *'), validator: requiredField),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Téléphone (WhatsApp) *'),
-              validator: requiredField,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'E-mail (facultatif)'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(controller: _address, decoration: const InputDecoration(labelText: 'Adresse')),
-            const SizedBox(height: 12),
-            TextFormField(controller: _occupation, decoration: const InputDecoration(labelText: 'Profession / activité')),
-            const SizedBox(height: 12),
-            TextFormField(controller: _idNumber, decoration: const InputDecoration(labelText: 'N° pièce d\'identité')),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _activate,
-              onChanged: (v) => setState(() => _activate = v),
-              title: const Text('Valider l\'adhésion immédiatement'),
-              subtitle: const Text('Ouvre les comptes CDF et USD'),
-            ),
-            const SizedBox(height: 16),
-            BusyButton(
-              label: 'Inscrire le membre',
-              onPressed: () async {
-                if (!_form.currentState!.validate()) return;
-                await runAction(context, () async {
-                  final r = await Api.createMember({
-                    'full_name': _name.text.trim(),
-                    'phone': _phone.text.trim(),
-                    'email': _email.text.trim().isEmpty ? null : _email.text.trim(),
-                    'address': _address.text.trim(),
-                    'occupation': _occupation.text.trim(),
-                    'id_number': _idNumber.text.trim(),
-                    'activate': _activate,
-                  });
-                  if (!context.mounted) return;
-                  await showDialog(
-                    context: context,
-                    builder: (c) => AlertDialog(
-                      title: const Text('Membre inscrit'),
-                      content: SelectableText(
-                        'Identifiant : ${r['email']}\n'
-                        '${r['temporary_password'] != null ? 'Mot de passe temporaire : ${r['temporary_password']}' : ''}',
+          child: AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: _name,
+                  decoration: const InputDecoration(labelText: 'Nom complet *'),
+                  validator: requiredField,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Téléphone WhatsApp *'),
+                  validator: requiredField,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(labelText: 'E-mail (facultatif)'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _address,
+                  decoration: const InputDecoration(labelText: 'Adresse'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _occupation,
+                        decoration: const InputDecoration(labelText: 'Profession'),
                       ),
-                      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
                     ),
-                  );
-                  if (context.mounted) context.go('/admin/members/${r['id']}');
-                });
-              },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _idNumber,
+                        decoration: const InputDecoration(labelText: 'N° pièce d\'identité'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _activate,
+                  onChanged: (v) => setState(() => _activate = v),
+                  title: const Text('Valider l\'adhésion immédiatement', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Ouvre les comptes CDF et USD et envoie le message de bienvenue'),
+                ),
+                const SizedBox(height: 16),
+                BusyButton(
+                  label: 'Inscrire le membre',
+                  icon: Icons.person_add_alt_1_rounded,
+                  onPressed: () async {
+                    if (!_form.currentState!.validate()) return;
+                    await runAction(context, () async {
+                      final r = await Api.createMember({
+                        'full_name': _name.text.trim(),
+                        'phone': _phone.text.trim(),
+                        'email': _email.text.trim().isEmpty ? null : _email.text.trim(),
+                        'address': _address.text.trim(),
+                        'occupation': _occupation.text.trim(),
+                        'id_number': _idNumber.text.trim(),
+                        'activate': _activate,
+                      });
+                      if (!context.mounted) return;
+                      await showDialog(
+                        context: context,
+                        builder: (c) => AlertDialog(
+                          icon: const IconTile(Icons.check_circle_rounded, color: AppColors.success, size: 52),
+                          title: const Text('Membre inscrit'),
+                          content: SelectableText(
+                            'Identifiant : ${r['email']}\n'
+                            '${r['temporary_password'] != null ? 'Mot de passe temporaire : ${r['temporary_password']}' : ''}',
+                            textAlign: TextAlign.center,
+                          ),
+                          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+                        ),
+                      );
+                      if (context.mounted) context.go('/admin/members/${r['id']}');
+                    });
+                  },
+                ),
+              ],
             ),
-          ]),
+          ),
         ),
       ),
     );

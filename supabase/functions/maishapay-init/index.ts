@@ -1,10 +1,10 @@
 // Initie un paiement MaishaPay (dépôt d'épargne ou remboursement de crédit).
 // Corps : { purpose: "deposit"|"loan_repayment", account_id?, loan_id?, amount, channel: "MOBILEMONEY"|"CARD",
-//           provider: "AIRTEL"|"ORANGE"|"MPESA"|"AFRICELL"|"VISA"|"MASTERCARD", phone? }
+//           provider: "MPESA"|"AIRTEL"|"ORANGE"|"VISA"|"MASTERCARD", phone? }
 import { adminClient, env, handle, HttpError, json, normalizePhone, requireUser } from "../_shared/http.ts";
 import { initCard, initMobileMoney } from "../_shared/maishapay.ts";
 
-const MOBILE = ["AIRTEL", "ORANGE", "MPESA", "AFRICELL", "VODACOM"];
+const MOBILE = ["MPESA", "AIRTEL", "ORANGE"];
 const CARDS = ["VISA", "MASTERCARD"];
 
 Deno.serve(handle(async (req) => {

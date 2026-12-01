@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/api.dart';
 import '../models/models.dart';
-import 'push.dart';
+import 'notifications.dart';
 
 /// État de connexion + profil courant. Sert aussi de `refreshListenable` au routeur.
 class AppSession extends ChangeNotifier {
@@ -26,6 +26,7 @@ class AppSession extends ChangeNotifier {
       if (s.event == AuthChangeEvent.signedOut) {
         profile = null;
         _unsubscribe();
+        NotificationCenter.instance.stop();
         notifyListeners();
       } else if (s.event == AuthChangeEvent.signedIn || s.event == AuthChangeEvent.initialSession) {
         await reload();
@@ -53,7 +54,7 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
     if (profile != null) {
       _subscribe(profile!);
-      PushService.register();
+      NotificationCenter.instance.start(profile!);
     }
   }
 
@@ -81,6 +82,7 @@ class AppSession extends ChangeNotifier {
       filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: p.id),
       callback: (payload) {
         profile = Profile.fromJson(payload.newRecord);
+        NotificationCenter.instance.pushEnabled = profile!.notifyPush;
         notifyListeners();
       },
     );
@@ -93,7 +95,7 @@ class AppSession extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
-    await PushService.unregister();
+    await NotificationCenter.instance.stop();
     await Api.signOut();
   }
 

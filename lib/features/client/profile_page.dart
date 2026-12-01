@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show UserAttributes;
 
 import '../../core/format.dart';
+import '../../core/notifications.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -13,7 +15,7 @@ import '../../models/models.dart';
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key, this.embedded = false});
 
-  /// Dans l'espace admin, l'AppBar est fournie par le shell.
+  /// Dans l'espace admin, l'en-tête est fourni par le shell.
   final bool embedded;
 
   Future<void> _changeAvatar(BuildContext context) async {
@@ -36,89 +38,123 @@ class ProfilePage extends StatelessWidget {
         final p = AppSession.instance.profile;
         if (p == null) return const SizedBox.shrink();
         return Scaffold(
-          appBar: embedded ? null : AppBar(title: const Text('Mon profil'), titleSpacing: 20),
+          appBar: embedded ? null : AppBar(title: const Text('Profil'), titleSpacing: 20),
           body: Constrained(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+              padding: EdgeInsets.fromLTRB(16, embedded ? 24 : 4, 16, 32),
               children: [
-                Center(
-                  child: Stack(children: [
-                    Avatar(name: p.displayName, url: p.avatarUrl, size: 88),
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: InkWell(
-                        onTap: () => _changeAvatar(context),
-                        child: const CircleAvatar(
-                          radius: 16,
-                          backgroundColor: AppColors.primary,
-                          child: Icon(Icons.camera_alt_rounded, size: 16, color: Colors.white),
+                AppCard(
+                  child: Row(
+                    children: [
+                      Stack(
+                        children: [
+                          Avatar(name: p.displayName, url: p.avatarUrl, size: 68),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Material(
+                              color: AppColors.primary,
+                              shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 2)),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => _changeAvatar(context),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(6),
+                                  child: Icon(Icons.photo_camera_rounded, size: 14, color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              p.displayName,
+                              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(p.email ?? p.phone ?? '', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [_chip(p.memberNumber, AppColors.primary), _chip(roleLabels[p.role]!, AppColors.body)],
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ]),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 12),
-                Text(p.displayName,
-                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                Text('${p.memberNumber} · ${roleLabels[p.role]}',
-                    textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
-                const SectionTitle('Informations'),
-                PaddedCard(
-                  child: Column(children: [
-                    InfoRow('Téléphone', p.phone ?? '—'),
-                    InfoRow('E-mail', p.email ?? '—'),
-                    InfoRow('Adresse', p.address ?? '—'),
-                    InfoRow('Profession', p.occupation ?? '—'),
-                    InfoRow('Membre depuis', dateShort(p.createdAt)),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/profile/edit'),
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Modifier mes informations'),
+                _group('Compte', [
+                  _tile(
+                    Icons.badge_rounded,
+                    AppColors.primary,
+                    'Mes informations',
+                    'Nom, téléphone, adresse…',
+                    onTap: () => context.push('/profile/edit'),
+                  ),
+                  _tile(Icons.calendar_month_rounded, AppColors.info, 'Membre depuis', dateShort(p.createdAt)),
+                ]),
+                _group('Notifications', [
+                  _switch(
+                    Icons.notifications_active_rounded,
+                    AppColors.warning,
+                    'Notifications push',
+                    'Sur cet appareil',
+                    p.notifyPush,
+                    (v) => runAction(context, () => _pref(p, 'notify_push', v)),
+                  ),
+                  _switchWidget(
+                    const _WhatsAppIcon(),
+                    'WhatsApp',
+                    p.phone ?? 'Aucun numéro',
+                    p.notifyWhatsapp,
+                    (v) => runAction(context, () => _pref(p, 'notify_whatsapp', v)),
+                  ),
+                  _switch(
+                    Icons.mail_rounded,
+                    AppColors.info,
+                    'E-mail',
+                    p.email ?? 'Aucune adresse',
+                    p.notifyEmail,
+                    (v) => runAction(context, () => _pref(p, 'notify_email', v)),
+                  ),
+                  if (kIsWeb)
+                    _tile(
+                      Icons.desktop_windows_rounded,
+                      AppColors.primary,
+                      'Notifications du navigateur',
+                      NotificationCenter.webPermissionGranted ? 'Activées' : 'Cliquez pour autoriser',
+                      onTap: () async {
+                        final ok = await NotificationCenter.requestPermission();
+                        if (context.mounted) {
+                          showMessage(context, ok ? 'Notifications du navigateur activées' : 'Autorisation refusée', error: !ok);
+                        }
+                      },
                     ),
-                  ]),
-                ),
-                const SectionTitle('Notifications'),
-                Card(
-                  child: Column(children: [
-                    SwitchListTile(
-                      title: const Text('Notifications push'),
-                      secondary: const Icon(Icons.notifications_active_outlined),
-                      value: p.notifyPush,
-                      onChanged: (v) => runAction(context, () => _pref(p, 'notify_push', v)),
-                    ),
-                    SwitchListTile(
-                      title: const Text('WhatsApp'),
-                      secondary: const Icon(Icons.chat_outlined),
-                      value: p.notifyWhatsapp,
-                      onChanged: (v) => runAction(context, () => _pref(p, 'notify_whatsapp', v)),
-                    ),
-                    SwitchListTile(
-                      title: const Text('E-mail'),
-                      secondary: const Icon(Icons.mail_outline_rounded),
-                      value: p.notifyEmail,
-                      onChanged: (v) => runAction(context, () => _pref(p, 'notify_email', v)),
-                    ),
-                  ]),
-                ),
-                const SectionTitle('Sécurité'),
-                Card(
-                  child: Column(children: [
-                    ListTile(
-                      leading: const Icon(Icons.lock_reset_rounded),
-                      title: const Text('Changer le mot de passe'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => _changePassword(context),
-                    ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.logout_rounded, color: AppColors.danger),
-                      title: const Text('Se déconnecter', style: TextStyle(color: AppColors.danger)),
-                      onTap: () => AppSession.instance.signOut(),
-                    ),
-                  ]),
-                ),
+                ]),
+                _group('Sécurité', [
+                  _tile(
+                    Icons.lock_reset_rounded,
+                    AppColors.success,
+                    'Changer le mot de passe',
+                    null,
+                    onTap: () => _changePassword(context),
+                  ),
+                  _tile(
+                    Icons.logout_rounded,
+                    AppColors.danger,
+                    'Se déconnecter',
+                    null,
+                    danger: true,
+                    onTap: () => AppSession.instance.signOut(),
+                  ),
+                ]),
               ],
             ),
           ),
@@ -126,6 +162,60 @@ class ProfilePage extends StatelessWidget {
       },
     );
   }
+
+  Widget _chip(String t, Color c) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
+    child: Text(
+      t,
+      style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12),
+    ),
+  );
+
+  Widget _group(String title, List<Widget> tiles) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 24, 4, 10),
+        child: Text(
+          title.toUpperCase(),
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 0.8),
+        ),
+      ),
+      AppCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (final (i, t) in tiles.indexed) ...[if (i > 0) const Divider(indent: 64), t],
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _tile(IconData icon, Color color, String title, String? sub, {VoidCallback? onTap, bool danger = false}) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+    leading: IconTile(icon, color: color, size: 36),
+    title: Text(
+      title,
+      style: TextStyle(fontWeight: FontWeight.w600, color: danger ? AppColors.danger : AppColors.text),
+    ),
+    subtitle: sub == null ? null : Text(sub, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+    trailing: onTap == null || danger ? null : const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+    onTap: onTap,
+  );
+
+  Widget _switch(IconData icon, Color color, String title, String sub, bool value, ValueChanged<bool> onChanged) =>
+      _switchWidget(IconTile(icon, color: color, size: 36), title, sub, value, onChanged);
+
+  Widget _switchWidget(Widget leading, String title, String sub, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+    secondary: leading,
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+    subtitle: Text(sub, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+    value: value,
+    onChanged: onChanged,
+  );
 
   Future<void> _pref(Profile p, String key, bool v) async {
     await Api.updateProfile(p.id, {key: v});
@@ -138,10 +228,19 @@ class ProfilePage extends StatelessWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Nouveau mot de passe'),
-        content: TextField(controller: ctrl, obscureText: true, decoration: const InputDecoration(labelText: 'Mot de passe')),
+        content: TextField(
+          controller: ctrl,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Mot de passe'),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Enregistrer')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Enregistrer'),
+          ),
         ],
       ),
     );
@@ -151,6 +250,12 @@ class ProfilePage extends StatelessWidget {
       await sb.auth.updateUser(UserAttributes(password: ctrl.text));
     }, success: 'Mot de passe modifié');
   }
+}
+
+class _WhatsAppIcon extends StatelessWidget {
+  const _WhatsAppIcon();
+  @override
+  Widget build(BuildContext context) => const IconTile(Icons.chat_rounded, color: Color(0xFF25D366), size: 36);
 }
 
 class EditProfilePage extends StatefulWidget {
@@ -176,23 +281,54 @@ class _EditProfilePageState extends State<EditProfilePage> {
         child: Form(
           key: _form,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
             children: [
-              TextFormField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet'), validator: requiredField),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Téléphone (WhatsApp)'),
-                validator: requiredField,
+              AppCard(
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: _name,
+                      decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline_rounded)),
+                      validator: requiredField,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Téléphone WhatsApp',
+                        prefixIcon: Icon(Icons.phone_iphone_rounded),
+                      ),
+                      validator: requiredField,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _address,
+                      decoration: const InputDecoration(
+                        labelText: 'Adresse (quartier, avenue)',
+                        prefixIcon: Icon(Icons.place_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _occupation,
+                      decoration: const InputDecoration(
+                        labelText: 'Profession / activité',
+                        prefixIcon: Icon(Icons.work_outline_rounded),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _idNumber,
+                      decoration: const InputDecoration(
+                        labelText: 'N° pièce d\'identité',
+                        prefixIcon: Icon(Icons.badge_outlined),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              TextFormField(controller: _address, decoration: const InputDecoration(labelText: 'Adresse (quartier, avenue)')),
-              const SizedBox(height: 12),
-              TextFormField(controller: _occupation, decoration: const InputDecoration(labelText: 'Profession / activité')),
-              const SizedBox(height: 12),
-              TextFormField(controller: _idNumber, decoration: const InputDecoration(labelText: 'N° pièce d\'identité')),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               BusyButton(
                 label: 'Enregistrer',
                 onPressed: () async {

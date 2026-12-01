@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api.dart';
@@ -13,119 +14,162 @@ class DashboardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppSession.instance.profile!;
     return AdminPage(
-      title: 'Tableau de bord',
+      subtitle: 'Bonjour ${p.firstName}, voici l\'activité de Goma Cash aujourd\'hui.',
+      actions: [
+        HeaderButton(label: 'Caisse', icon: Icons.point_of_sale_rounded, onPressed: () => context.go('/admin/cash')),
+        HeaderButton(label: 'Rapports', icon: Icons.insights_rounded, primary: true, onPressed: () => context.go('/admin/stats')),
+      ],
       child: AsyncView<(Map<String, dynamic>, List<Map<String, dynamic>>)>(
         load: () async => (await Api.dashboard(), await Api.overdueInstallments()),
         builder: (context, data, _) {
           final s = data.$1;
           final overdue = data.$2;
           num n(String k) => (s[k] as num?) ?? 0;
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            LayoutBuilder(builder: (context, c) {
-              final cols = c.maxWidth > 1000 ? 4 : (c.maxWidth > 560 ? 2 : 1);
-              final w = (c.maxWidth - (cols - 1) * 12) / cols;
-              final cards = [
-                _Stat('Membres actifs', '${n('members_active')}', Icons.people_outline_rounded,
-                    sub: '${n('members_pending')} en attente de validation',
-                    onTap: () => context.go('/admin/members')),
-                _Stat('Épargne collectée', money(n('savings_usd'), 'USD'), Icons.savings_outlined,
-                    sub: money(n('savings_cdf'), 'CDF')),
-                _Stat('Encours de crédit', money(n('outstanding_usd'), 'USD'), Icons.account_balance_wallet_outlined,
+          final tasks = [
+            (Icons.person_add_alt_1_rounded, AppColors.primary, 'Adhésions à valider', n('members_pending'), '/admin/members'),
+            (Icons.assignment_rounded, AppColors.warning, 'Demandes de crédit', n('loans_pending'), '/admin/loans'),
+            (Icons.account_balance_rounded, AppColors.info, 'Crédits à décaisser', n('loans_approved'), '/admin/loans'),
+            (Icons.warning_amber_rounded, AppColors.danger, 'Crédits en retard', n('overdue_count'), '/admin/loans'),
+          ];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ResponsiveGrid(
+                minWidth: 240,
+                children: [
+                  KpiCard(
+                    label: 'Épargne collectée',
+                    value: money(n('savings_usd'), 'USD'),
+                    sub: money(n('savings_cdf'), 'CDF'),
+                    icon: Icons.account_balance_wallet_rounded,
+                  ),
+                  KpiCard(
+                    label: 'Encours de crédit',
+                    value: money(n('outstanding_usd'), 'USD'),
                     sub: '${n('loans_active')} crédits · ${money(n('outstanding_cdf'), 'CDF')}',
-                    onTap: () => context.go('/admin/loans')),
-                _Stat('Impayés', money(n('overdue_usd'), 'USD'), Icons.warning_amber_rounded,
-                    sub: '${n('overdue_count')} crédits en retard · ${money(n('overdue_cdf'), 'CDF')}',
-                    color: AppColors.danger),
-              ];
-              return Wrap(spacing: 12, runSpacing: 12, children: [for (final c in cards) SizedBox(width: w, child: c)]);
-            }),
-            const SizedBox(height: 12),
-            if (n('loans_pending') > 0 || n('loans_approved') > 0 || n('members_pending') > 0)
-              PaddedCard(
-                child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  const Icon(Icons.task_alt_rounded, color: AppColors.warning),
-                  const Text('À traiter :', style: TextStyle(fontWeight: FontWeight.w700)),
-                  if (n('loans_pending') > 0)
-                    ActionChip(
-                        label: Text('${n('loans_pending')} demande(s) de crédit'), onPressed: () => context.go('/admin/loans')),
-                  if (n('loans_approved') > 0)
-                    ActionChip(
-                        label: Text('${n('loans_approved')} crédit(s) à décaisser'), onPressed: () => context.go('/admin/loans')),
-                  if (n('members_pending') > 0)
-                    ActionChip(
-                        label: Text('${n('members_pending')} adhésion(s)'), onPressed: () => context.go('/admin/members')),
-                ]),
+                    icon: Icons.trending_up_rounded,
+                    color: AppColors.info,
+                    onTap: () => context.go('/admin/loans'),
+                  ),
+                  KpiCard(
+                    label: 'Impayés',
+                    value: money(n('overdue_usd'), 'USD'),
+                    sub: money(n('overdue_cdf'), 'CDF'),
+                    icon: Icons.warning_amber_rounded,
+                    color: AppColors.danger,
+                  ),
+                  KpiCard(
+                    label: 'Membres actifs',
+                    value: '${n('members_active')}',
+                    sub: '${n('members_pending')} en attente',
+                    icon: Icons.people_rounded,
+                    color: AppColors.success,
+                    onTap: () => context.go('/admin/members'),
+                  ),
+                ],
               ),
-            const SectionTitle('Activité des 6 derniers mois (USD)'),
-            PaddedCard(
-              padding: const EdgeInsets.fromLTRB(12, 20, 20, 12),
-              child: SizedBox(height: 260, child: _MonthlyChart(months: List<Map<String, dynamic>>.from(s['monthly'] ?? []))),
-            ),
-            const SectionTitle('Échéances en retard'),
-            if (overdue.isEmpty)
-              const PaddedCard(child: Text('Aucun retard 🎉', style: TextStyle(color: AppColors.muted)))
-            else
-              Card(
-                child: Column(children: [
-                  for (final o in overdue.take(15))
-                    ListTile(
-                      onTap: () => context.go('/admin/loans/${o['loan']['id']}'),
-                      title: Text(o['loan']['member']?['full_name'] ?? '—', style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: Text(
-                          '${o['loan']['loan_number']} · échéance n°${o['number']} du ${dateShort(DateTime.parse(o['due_date']))}'),
-                      trailing: Text(
-                        money((o['amount_due'] as num) - (o['amount_paid'] as num), o['loan']['currency']),
-                        style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700),
+              const SectionTitle('À traiter'),
+              ResponsiveGrid(
+                minWidth: 240,
+                children: [
+                  for (final (icon, color, label, count, path) in tasks)
+                    AppCard(
+                      onTap: () => context.go(path),
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          IconTile(icon, color: color, size: 42),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                          count > 0
+                              ? CountPill(count.toInt(), color: color)
+                              : const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 20),
+                        ],
                       ),
                     ),
-                ]),
+                ],
               ),
-          ]);
+              const SectionTitle('Activité des 6 derniers mois (USD)'),
+              AppCard(
+                padding: const EdgeInsets.fromLTRB(12, 22, 22, 14),
+                child: SizedBox(height: 280, child: MonthlyBars(months: List<Map<String, dynamic>>.from(s['monthly'] ?? []))),
+              ),
+              SectionTitle('Échéances en retard', trailing: CountPill(overdue.length, subtle: true)),
+              if (overdue.isEmpty)
+                const AppCard(
+                  child: EmptyState(
+                    icon: Icons.celebration_rounded,
+                    title: 'Aucun retard',
+                    message: 'Tous les remboursements sont à jour.',
+                  ),
+                )
+              else
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (final (i, o) in overdue.take(12).indexed) ...[
+                        if (i > 0) const Divider(),
+                        ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                          onTap: () => context.go('/admin/loans/${o['loan']['id']}'),
+                          leading: Avatar(name: o['loan']['member']?['full_name'] ?? '?', size: 38),
+                          title: Text(
+                            o['loan']['member']?['full_name'] ?? '—',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${o['loan']['loan_number']} · échéance n°${o['number']} · ${dateShort(DateTime.parse(o['due_date']))}',
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                          trailing: Text(
+                            money((o['amount_due'] as num) - (o['amount_paid'] as num), o['loan']['currency']),
+                            style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          );
         },
       ),
     );
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat(this.label, this.value, this.icon, {this.sub, this.color = AppColors.primary, this.onTap});
-  final String label, value;
-  final String? sub;
-  final IconData icon;
-  final Color color;
-  final VoidCallback? onTap;
+/// Grille responsive : autant de colonnes que la largeur le permet.
+class ResponsiveGrid extends StatelessWidget {
+  const ResponsiveGrid({super.key, required this.children, this.minWidth = 260});
+  final List<Widget> children;
+  final double minWidth;
 
   @override
   Widget build(BuildContext context) {
-    return PaddedCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(18),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w500))),
-          Icon(icon, color: color, size: 20),
-        ]),
-        const SizedBox(height: 10),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-        ),
-        if (sub != null) ...[
-          const SizedBox(height: 4),
-          Text(sub!, style: const TextStyle(color: AppColors.muted, fontSize: 12.5), maxLines: 1, overflow: TextOverflow.ellipsis),
-        ],
-      ]),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final cols = (c.maxWidth / minWidth).floor().clamp(1, children.length);
+        final w = (c.maxWidth - (cols - 1) * 14) / cols;
+        return Wrap(
+          spacing: 14,
+          runSpacing: 14,
+          children: [for (final ch in children) SizedBox(width: w, child: ch)],
+        );
+      },
     );
   }
 }
 
-class _MonthlyChart extends StatelessWidget {
-  const _MonthlyChart({required this.months});
+class MonthlyBars extends StatelessWidget {
+  const MonthlyBars({super.key, required this.months});
   final List<Map<String, dynamic>> months;
 
-  static const _months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
+  static const monthNames = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
 
   @override
   Widget build(BuildContext context) {
@@ -133,67 +177,108 @@ class _MonthlyChart extends StatelessWidget {
     final series = [
       ('deposits_usd', 'Dépôts', AppColors.primary),
       ('disbursed_usd', 'Décaissements', AppColors.accent),
-      ('repayments_usd', 'Remboursements', AppColors.info),
+      ('repayments_usd', 'Remboursements', AppColors.navy),
     ];
-    return Column(children: [
-      Expanded(
-        child: BarChart(BarChartData(
-          gridData: FlGridData(
-            drawVerticalLine: false,
-            getDrawingHorizontalLine: (_) => const FlLine(color: AppColors.border, strokeWidth: 1),
-          ),
-          borderData: FlBorderData(show: false),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(),
-            rightTitles: const AxisTitles(),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 44,
-                getTitlesWidget: (value, meta) => Text(
-                  value >= 1000 ? '${(value / 1000).toStringAsFixed(0)}k' : value.toStringAsFixed(0),
-                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
+    return Column(
+      children: [
+        Expanded(
+          child: BarChart(
+            BarChartData(
+              gridData: FlGridData(
+                drawVerticalLine: false,
+                getDrawingHorizontalLine: (_) => const FlLine(color: AppColors.border, strokeWidth: 1, dashArray: [4, 4]),
+              ),
+              borderData: FlBorderData(show: false),
+              barTouchData: BarTouchData(
+                touchTooltipData: BarTouchTooltipData(
+                  getTooltipColor: (_) => AppColors.navy,
+                  getTooltipItem: (g, gi, rod, ri) => BarTooltipItem(
+                    '${series[ri].$2}\n${money(rod.toY, 'USD')}',
+                    const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                  ),
                 ),
               ),
-            ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                getTitlesWidget: (value, meta) {
-                  final i = value.toInt();
-                  if (i < 0 || i >= months.length) return const SizedBox.shrink();
-                  final m = int.parse((months[i]['month'] as String).split('-')[1]);
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(_months[m - 1], style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                  );
-                },
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(),
+                rightTitles: const AxisTitles(),
+                leftTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 44,
+                    getTitlesWidget: (value, meta) => value == meta.max && value != 0
+                        ? const SizedBox.shrink()
+                        : Text(
+                            value >= 1000 ? '${(value / 1000).toStringAsFixed(0)}k' : value.toStringAsFixed(0),
+                            style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                          ),
+                  ),
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    getTitlesWidget: (value, meta) {
+                      final i = value.toInt();
+                      if (i < 0 || i >= months.length) return const SizedBox.shrink();
+                      final m = int.parse((months[i]['month'] as String).split('-')[1]);
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(monthNames[m - 1], style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                      );
+                    },
+                  ),
+                ),
               ),
+              barGroups: [
+                for (final (i, m) in months.indexed)
+                  BarChartGroupData(
+                    x: i,
+                    barsSpace: 4,
+                    barRods: [
+                      for (final s in series)
+                        BarChartRodData(
+                          toY: v(m, s.$1),
+                          color: s.$3,
+                          width: 11,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
+                        ),
+                    ],
+                  ),
+              ],
             ),
           ),
-          barGroups: [
-            for (final (i, m) in months.indexed)
-              BarChartGroupData(x: i, barsSpace: 3, barRods: [
-                for (final s in series)
-                  BarChartRodData(
-                    toY: v(m, s.$1),
-                    color: s.$3,
-                    width: 10,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                  ),
-              ]),
-          ],
-        )),
-      ),
-      const SizedBox(height: 12),
-      Wrap(spacing: 16, children: [
-        for (final s in series)
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: s.$3, borderRadius: BorderRadius.circular(3))),
-            const SizedBox(width: 6),
-            Text(s.$2, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-          ]),
-      ]),
-    ]);
+        ),
+        const SizedBox(height: 14),
+        Legend(items: [for (final s in series) (s.$2, s.$3)]),
+      ],
+    );
   }
+}
+
+class Legend extends StatelessWidget {
+  const Legend({super.key, required this.items});
+  final List<(String, Color)> items;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 18,
+    runSpacing: 6,
+    children: [
+      for (final (label, color) in items)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.body, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+    ],
+  );
 }

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/export/exporter.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api.dart';
 import '../../models/models.dart';
 import 'admin_shell.dart';
+import 'dashboard_page.dart' show ResponsiveGrid;
 
 // =========================================================== Produits
 class ProductsPage extends StatelessWidget {
@@ -15,48 +17,72 @@ class ProductsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPage(
-      title: 'Produits de crédit',
+      subtitle: 'Définissez les conditions des crédits proposés aux membres.',
       actions: [
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-          onPressed: () => _edit(context, null),
-          icon: const Icon(Icons.add_rounded, size: 20),
-          label: const Text('Nouveau produit'),
-        ),
+        HeaderButton(label: 'Nouveau produit', icon: Icons.add_rounded, primary: true, onPressed: () => _edit(context, null)),
       ],
       child: AsyncView<List<LoanProduct>>(
         load: () => Api.products(onlyActive: false),
         builder: (context, products, _) => products.isEmpty
             ? const EmptyState(icon: Icons.inventory_2_outlined, title: 'Aucun produit')
-            : Wrap(spacing: 12, runSpacing: 12, children: [
-                for (final p in products)
-                  SizedBox(
-                    width: 340,
-                    child: PaddedCard(
+            : ResponsiveGrid(
+                minWidth: 320,
+                children: [
+                  for (final p in products)
+                    AppCard(
                       onTap: () => _edit(context, p),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          Expanded(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
-                          StatusChip(p.isActive ? 'Actif' : 'Inactif',
-                              color: p.isActive ? AppColors.success : AppColors.muted),
-                        ]),
-                        if (p.description != null) ...[
-                          const SizedBox(height: 4),
-                          Text(p.description!, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              IconTile(Icons.inventory_2_rounded, color: p.isActive ? AppColors.primary : AppColors.muted),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                              ),
+                              StatusChip(
+                                p.isActive ? 'Actif' : 'Inactif',
+                                color: p.isActive ? AppColors.success : AppColors.muted,
+                              ),
+                            ],
+                          ),
+                          if (p.description != null) ...[
+                            const SizedBox(height: 8),
+                            Text(p.description!, style: const TextStyle(color: AppColors.body, fontSize: 13)),
+                          ],
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12)),
+                            child: Row(
+                              children: [
+                                _stat('${p.monthlyRate} %', 'par mois'),
+                                _stat('${p.minMonths}–${p.maxMonths}', 'mois'),
+                                _stat('${p.feePercent} %', 'frais'),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          InfoRow('Montant', '${money(p.minAmount, p.currency)} – ${money(p.maxAmount, p.currency)}'),
+                          InfoRow('Épargne requise', '${p.minSavingsPercent} %'),
                         ],
-                        const Divider(height: 24),
-                        InfoRow('Taux mensuel', '${p.monthlyRate} %'),
-                        InfoRow('Montant', '${money(p.minAmount, p.currency)} – ${money(p.maxAmount, p.currency)}'),
-                        InfoRow('Durée', '${p.minMonths} – ${p.maxMonths} mois'),
-                        InfoRow('Frais de dossier', '${p.feePercent} %'),
-                        InfoRow('Épargne requise', '${p.minSavingsPercent} %'),
-                      ]),
+                      ),
                     ),
-                  ),
-              ]),
+                ],
+              ),
       ),
     );
   }
+
+  Widget _stat(String v, String l) => Expanded(
+    child: Column(
+      children: [
+        Text(v, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        Text(l, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+      ],
+    ),
+  );
 
   Future<void> _edit(BuildContext context, LoanProduct? p) async {
     final form = GlobalKey<FormState>();
@@ -72,8 +98,27 @@ class ProductsPage extends StatelessWidget {
     var currency = p?.currency ?? 'USD';
     var active = p?.isActive ?? true;
 
-    String? num(String? v) => double.tryParse((v ?? '').replaceAll(',', '.')) == null ? 'Nombre invalide' : null;
+    String? numv(String? v) => double.tryParse((v ?? '').replaceAll(',', '.')) == null ? 'Nombre invalide' : null;
     double d(TextEditingController c) => double.parse(c.text.replaceAll(',', '.'));
+    Widget pair(TextEditingController a, String la, TextEditingController b, String lb) => Row(
+      children: [
+        Expanded(
+          child: TextFormField(
+            controller: a,
+            decoration: InputDecoration(labelText: la),
+            validator: numv,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextFormField(
+            controller: b,
+            decoration: InputDecoration(labelText: lb),
+            validator: numv,
+          ),
+        ),
+      ],
+    );
 
     final saved = await showDialog<bool>(
       context: context,
@@ -81,68 +126,81 @@ class ProductsPage extends StatelessWidget {
         builder: (c, setState) => AlertDialog(
           title: Text(p == null ? 'Nouveau produit' : 'Modifier le produit'),
           content: SizedBox(
-            width: 460,
+            width: 480,
             child: Form(
               key: form,
               child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Nom'), validator: requiredField),
-                  const SizedBox(height: 10),
-                  TextFormField(controller: desc, decoration: const InputDecoration(labelText: 'Description'), maxLines: 2),
-                  const SizedBox(height: 10),
-                  SegmentedButton<String>(
-                    segments: const [ButtonSegment(value: 'USD', label: Text('USD')), ButtonSegment(value: 'CDF', label: Text('CDF'))],
-                    selected: {currency},
-                    onSelectionChanged: (s) => setState(() => currency = s.first),
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(controller: rate, decoration: const InputDecoration(labelText: 'Taux mensuel (%)'), validator: num),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(child: TextFormField(controller: minA, decoration: const InputDecoration(labelText: 'Montant min'), validator: num)),
-                    const SizedBox(width: 10),
-                    Expanded(child: TextFormField(controller: maxA, decoration: const InputDecoration(labelText: 'Montant max'), validator: num)),
-                  ]),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(child: TextFormField(controller: minM, decoration: const InputDecoration(labelText: 'Durée min (mois)'), validator: num)),
-                    const SizedBox(width: 10),
-                    Expanded(child: TextFormField(controller: maxM, decoration: const InputDecoration(labelText: 'Durée max (mois)'), validator: num)),
-                  ]),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(child: TextFormField(controller: fee, decoration: const InputDecoration(labelText: 'Frais dossier (%)'), validator: num)),
-                    const SizedBox(width: 10),
-                    Expanded(child: TextFormField(controller: sav, decoration: const InputDecoration(labelText: 'Épargne requise (%)'), validator: num)),
-                  ]),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Produit actif'),
-                    value: active,
-                    onChanged: (v) => setState(() => active = v),
-                  ),
-                ]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: name,
+                      decoration: const InputDecoration(labelText: 'Nom'),
+                      validator: requiredField,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: desc,
+                      decoration: const InputDecoration(labelText: 'Description'),
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: 'USD', label: Text('USD')),
+                        ButtonSegment(value: 'CDF', label: Text('CDF')),
+                      ],
+                      selected: {currency},
+                      onSelectionChanged: (s) => setState(() => currency = s.first),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: rate,
+                      decoration: const InputDecoration(labelText: 'Taux mensuel (%)'),
+                      validator: numv,
+                    ),
+                    const SizedBox(height: 10),
+                    pair(minA, 'Montant min', maxA, 'Montant max'),
+                    const SizedBox(height: 10),
+                    pair(minM, 'Durée min (mois)', maxM, 'Durée max (mois)'),
+                    const SizedBox(height: 10),
+                    pair(fee, 'Frais de dossier (%)', sav, 'Épargne requise (%)'),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Produit actif', style: TextStyle(fontWeight: FontWeight.w600)),
+                      value: active,
+                      onChanged: (v) => setState(() => active = v),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-            TextButton(
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
               onPressed: () async {
                 if (!form.currentState!.validate()) return;
-                final ok = await runAction(c, () => Api.saveProduct(p?.id, {
-                      'name': name.text.trim(),
-                      'description': desc.text.trim().isEmpty ? null : desc.text.trim(),
-                      'currency': currency,
-                      'monthly_rate': d(rate),
-                      'min_amount': d(minA),
-                      'max_amount': d(maxA),
-                      'min_months': d(minM).round(),
-                      'max_months': d(maxM).round(),
-                      'fee_percent': d(fee),
-                      'min_savings_percent': d(sav),
-                      'is_active': active,
-                    }));
+                final ok = await runAction(
+                  c,
+                  () => Api.saveProduct(p?.id, {
+                    'name': name.text.trim(),
+                    'description': desc.text.trim().isEmpty ? null : desc.text.trim(),
+                    'currency': currency,
+                    'monthly_rate': d(rate),
+                    'min_amount': d(minA),
+                    'max_amount': d(maxA),
+                    'min_months': d(minM).round(),
+                    'max_months': d(maxM).round(),
+                    'fee_percent': d(fee),
+                    'min_savings_percent': d(sav),
+                    'is_active': active,
+                  }),
+                );
                 if (ok && c.mounted) Navigator.pop(c, true);
               },
               child: const Text('Enregistrer'),
@@ -166,95 +224,150 @@ class _TransactionsPageState extends State<TransactionsPage> {
   bool _payments = false;
   String? _type;
 
+  Future<void> _export() async {
+    await runAction(context, () async {
+      if (_payments) {
+        final list = await Api.payments(limit: 2000);
+        await Exporter.csv(
+          'paiements_maishapay_${Exporter.stamp()}',
+          ['Date', 'Référence', 'Opérateur', 'Canal', 'Objet', 'Téléphone', 'Devise', 'Montant', 'Statut'],
+          [
+            for (final p in list)
+              [
+                dateTime(p.createdAt),
+                p.reference,
+                p.provider,
+                p.channel,
+                p.purpose == 'deposit' ? 'Dépôt' : 'Remboursement',
+                p.phone,
+                p.currency,
+                p.amount,
+                paymentStatusLabels[p.status],
+              ],
+          ],
+        );
+      } else {
+        final txns = await Api.allTransactions(type: _type, limit: 5000);
+        await Exporter.csv(
+          'operations_${Exporter.stamp()}',
+          ['Date', 'Référence', 'Membre', 'Opération', 'Moyen', 'Devise', 'Montant', 'Solde après', 'Libellé'],
+          [
+            for (final t in txns)
+              [
+                dateTime(t.createdAt),
+                t.reference,
+                t.member?['full_name'],
+                txTypeLabels[t.type],
+                methodLabels[t.method],
+                t.currency,
+                t.amount,
+                t.balanceAfter,
+                t.description,
+              ],
+          ],
+        );
+      }
+    }, success: 'Export terminé');
+  }
+
   @override
   Widget build(BuildContext context) {
     return AdminPage(
-      title: 'Opérations',
       scroll: false,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Journal'), icon: Icon(Icons.receipt_long_outlined)),
-            ButtonSegment(value: true, label: Text('Paiements MaishaPay'), icon: Icon(Icons.phone_android_rounded)),
-          ],
-          selected: {_payments},
-          onSelectionChanged: (s) => setState(() => _payments = s.first),
-        ),
-        const SizedBox(height: 10),
-        if (!_payments)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final e in [MapEntry<String?, String>(null, 'Tout'), ...txTypeLabels.entries])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(label: Text(e.value), selected: _type == e.key, onSelected: (_) => setState(() => _type = e.key)),
+      subtitle: 'Journal de toutes les opérations et des paiements MaishaPay.',
+      actions: [HeaderButton(label: 'Exporter Excel', icon: Icons.download_rounded, onPressed: _export)],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              PillTabs<bool>(
+                selected: _payments,
+                onChanged: (v) => setState(() => _payments = v),
+                items: const [(false, 'Journal', 0), (true, 'Paiements MaishaPay', 0)],
+              ),
+              if (!_payments)
+                PillTabs<String?>(
+                  selected: _type,
+                  onChanged: (v) => setState(() => _type = v),
+                  items: [(null, 'Tout', 0), for (final e in txTypeLabels.entries) (e.key, e.value, 0)],
                 ),
-            ]),
+            ],
           ),
-        const SizedBox(height: 10),
-        Expanded(
-          child: _payments
-              ? AsyncView<List<Payment>>(
-                  load: () => Api.payments(limit: 150),
-                  builder: (context, items, _) => items.isEmpty
-                      ? const EmptyState(icon: Icons.phone_android_rounded, title: 'Aucun paiement')
-                      : Card(
-                          child: ListView.separated(
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) => const Divider(),
-                            itemBuilder: (context, i) {
-                              final p = items[i];
-                              return ListTile(
-                                title: Text('${p.provider} · ${p.purpose == 'deposit' ? 'Dépôt' : 'Remboursement'}',
-                                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                                subtitle: Text('${p.reference} · ${p.phone ?? ''} · ${dateTime(p.createdAt)}'),
-                                trailing: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(money(p.amount, p.currency), style: const TextStyle(fontWeight: FontWeight.w700)),
-                                    const SizedBox(height: 4),
-                                    StatusChip(paymentStatusLabels[p.status]!, color: StatusChip.generic(p.status)),
-                                  ],
-                                ),
-                                onLongPress: p.isFinal
-                                    ? null
-                                    : () => runAction(context, () => Api.checkPayment(p.id), success: 'Statut vérifié'),
-                              );
-                            },
+          const SizedBox(height: 14),
+          Expanded(
+            child: _payments
+                ? AsyncView<List<Payment>>(
+                    load: () => Api.payments(limit: 200),
+                    builder: (context, items, _) => items.isEmpty
+                        ? const EmptyState(icon: Icons.phone_iphone_rounded, title: 'Aucun paiement')
+                        : AppCard(
+                            padding: EdgeInsets.zero,
+                            child: ListView.separated(
+                              itemCount: items.length,
+                              separatorBuilder: (_, _) => const Divider(),
+                              itemBuilder: (context, i) {
+                                final p = items[i];
+                                return ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                                  leading: ProviderLogo(p.provider, size: 42),
+                                  title: Text(
+                                    '${p.purpose == 'deposit' ? 'Dépôt' : 'Remboursement'} · ${p.provider}',
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                  subtitle: Text(
+                                    '${p.reference} · ${p.phone ?? ''} · ${dateTime(p.createdAt)}',
+                                    style: const TextStyle(fontSize: 12.5),
+                                  ),
+                                  trailing: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(money(p.amount, p.currency), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                      const SizedBox(height: 4),
+                                      StatusChip(paymentStatusLabels[p.status]!, color: StatusChip.generic(p.status)),
+                                    ],
+                                  ),
+                                  onTap: p.isFinal
+                                      ? null
+                                      : () => runAction(context, () => Api.checkPayment(p.id), success: 'Statut vérifié'),
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                )
-              : AsyncView<List<Txn>>(
-                  key: ValueKey(_type),
-                  load: () => Api.allTransactions(type: _type, limit: 200),
-                  builder: (context, txns, _) => txns.isEmpty
-                      ? const EmptyState(icon: Icons.receipt_long_outlined, title: 'Aucune opération')
-                      : Card(
-                          child: ListView.separated(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            itemCount: txns.length,
-                            separatorBuilder: (_, _) => const Divider(),
-                            itemBuilder: (context, i) {
-                              final t = txns[i];
-                              return InkWell(
-                                onTap: () => context.go('/admin/members/${t.memberId}'),
-                                child: TxnTile(
+                  )
+                : AsyncView<List<Txn>>(
+                    key: ValueKey(_type),
+                    load: () => Api.allTransactions(type: _type, limit: 200),
+                    builder: (context, txns, _) => txns.isEmpty
+                        ? const EmptyState(icon: Icons.receipt_long_outlined, title: 'Aucune opération')
+                        : AppCard(
+                            padding: EdgeInsets.zero,
+                            child: ListView.separated(
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                              itemCount: txns.length,
+                              separatorBuilder: (_, _) => const Divider(indent: 56),
+                              itemBuilder: (context, i) {
+                                final t = txns[i];
+                                return TxnTile(
+                                  type: t.type,
                                   title: '${t.member?['full_name'] ?? ''} — ${txTypeLabels[t.type]}',
                                   subtitle: '${t.reference} · ${methodLabels[t.method]} · ${dateTime(t.createdAt)}',
                                   amount: t.amount,
                                   currency: t.currency,
                                   credit: t.isCredit || t.type == 'loan_repayment',
-                                ),
-                              );
-                            },
+                                  onTap: () => context.go('/admin/members/${t.memberId}'),
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                ),
-        ),
-        const SizedBox(height: 16),
-      ]),
+                  ),
+          ),
+          const SizedBox(height: 20),
+        ],
+      ),
     );
   }
 }
@@ -275,59 +388,71 @@ class _BroadcastPageState extends State<BroadcastPage> {
   @override
   Widget build(BuildContext context) {
     return AdminPage(
-      title: 'Annonces',
-      child: Constrained(
-        maxWidth: 560,
+      subtitle: 'Envoyez un message à tous les membres actifs, sur les canaux de votre choix.',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
         child: Form(
           key: _form,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Envoyez un message à tous les membres actifs.', style: TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 20),
-            TextFormField(controller: _title, decoration: const InputDecoration(labelText: 'Titre'), validator: requiredField),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _body,
-              maxLines: 6,
-              maxLength: 1000,
-              decoration: const InputDecoration(labelText: 'Message', alignLabelWithHint: true),
-              validator: requiredField,
-            ),
-            const SizedBox(height: 4),
-            const Text('Canaux', style: TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, children: [
-              for (final (k, l, i) in [
-                ('push', 'Push', Icons.notifications_active_outlined),
-                ('whatsapp', 'WhatsApp', Icons.chat_outlined),
-                ('email', 'E-mail', Icons.mail_outline_rounded),
-              ])
-                FilterChip(
-                  avatar: Icon(i, size: 18),
-                  label: Text(l),
-                  selected: _channels.contains(k),
-                  onSelected: (v) => setState(() => v ? _channels.add(k) : _channels.remove(k)),
+          child: AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: _title,
+                  decoration: const InputDecoration(labelText: 'Titre'),
+                  validator: requiredField,
                 ),
-            ]),
-            const SizedBox(height: 8),
-            const Text('L\'annonce apparaît aussi dans les notifications de l\'application.',
-                style: TextStyle(color: AppColors.muted, fontSize: 12)),
-            const SizedBox(height: 24),
-            BusyButton(
-              label: 'Envoyer l\'annonce',
-              icon: Icons.send_rounded,
-              onPressed: () async {
-                if (!_form.currentState!.validate()) return;
-                if (!await confirm(context, 'Envoyer à tous les membres ?', _title.text)) return;
-                if (!context.mounted) return;
-                await runAction(context, () async {
-                  final n = await Api.broadcast(_title.text.trim(), _body.text.trim(), _channels.toList());
-                  if (context.mounted) showMessage(context, 'Annonce envoyée à $n membre(s)');
-                  _title.clear();
-                  _body.clear();
-                });
-              },
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _body,
+                  maxLines: 6,
+                  maxLength: 1000,
+                  decoration: const InputDecoration(labelText: 'Message', alignLabelWithHint: true),
+                  validator: requiredField,
+                ),
+                const Text('Canaux', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (k, l, i, c) in [
+                      ('push', 'Push', Icons.notifications_active_rounded, AppColors.warning),
+                      ('whatsapp', 'WhatsApp', Icons.chat_rounded, const Color(0xFF25D366)),
+                      ('email', 'E-mail', Icons.mail_rounded, AppColors.info),
+                    ])
+                      FilterChip(
+                        avatar: Icon(i, size: 18, color: c),
+                        label: Text(l),
+                        selected: _channels.contains(k),
+                        onSelected: (v) => setState(() => v ? _channels.add(k) : _channels.remove(k)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'L\'annonce apparaît aussi dans les notifications de l\'application.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                ),
+                const SizedBox(height: 22),
+                BusyButton(
+                  label: 'Envoyer l\'annonce',
+                  icon: Icons.send_rounded,
+                  onPressed: () async {
+                    if (!_form.currentState!.validate()) return;
+                    if (!await confirm(context, 'Envoyer à tous les membres ?', _title.text, ok: 'Envoyer')) return;
+                    if (!context.mounted) return;
+                    await runAction(context, () async {
+                      final n = await Api.broadcast(_title.text.trim(), _body.text.trim(), _channels.toList());
+                      if (context.mounted) showMessage(context, 'Annonce envoyée à $n membre(s)');
+                      _title.clear();
+                      _body.clear();
+                    });
+                  },
+                ),
+              ],
             ),
-          ]),
+          ),
         ),
       ),
     );

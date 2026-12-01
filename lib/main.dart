@@ -5,11 +5,12 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config.dart';
-import 'core/push.dart';
+import 'core/notifications.dart';
 import 'core/router.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_pages.dart';
+import 'features/client/notifications_page.dart' show openNotificationTarget;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +22,11 @@ Future<void> main() async {
   Intl.defaultLocale = 'fr';
 
   await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabaseAnonKey);
-  await PushService.init();
+  await NotificationCenter.init();
+  onNotificationTap = (data) {
+    final ctx = router.routerDelegate.navigatorKey.currentContext;
+    if (ctx != null) openNotificationTarget(ctx, data);
+  };
   await AppSession.instance.start();
 
   runApp(const GomaCashApp());

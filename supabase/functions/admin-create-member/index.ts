@@ -18,7 +18,7 @@ Deno.serve(handle(async (req) => {
     email,
     password,
     email_confirm: true,
-    user_metadata: { full_name: b.full_name, phone: `+${phone}` },
+    user_metadata: { full_name: b.full_name, phone: `+${phone}`, created_by_staff: true },
   });
   if (error) throw new HttpError(error.message);
 

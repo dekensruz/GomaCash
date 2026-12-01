@@ -18,11 +18,20 @@ class LoansPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes crédits'), titleSpacing: 20),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/app/loans/new'),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Demander'),
+      appBar: AppBar(
+        title: const Text('Crédits'),
+        titleSpacing: 20,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
+              onPressed: () => context.push('/app/loans/new'),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Demander'),
+            ),
+          ),
+        ],
       ),
       body: AsyncView<List<Loan>>(
         load: Api.myLoans,
@@ -37,7 +46,7 @@ class LoansPage extends StatelessWidget {
                 onRefresh: reload,
                 child: Constrained(
                   child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                     itemCount: loans.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, i) => LoanCard(loan: loans[i], onTap: () => context.push('/app/loans/${loans[i].id}')),
@@ -57,47 +66,74 @@ class LoanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PaddedCard(
+    return AppCard(
       onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(showMember ? loan.memberName : (loan.productName ?? 'Crédit'),
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text('${loan.loanNumber} · ${showMember ? loan.productName : dateShort(loan.createdAt)}',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-            ]),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (showMember)
+                Avatar(name: loan.memberName, url: loan.member?['avatar_url'], size: 40)
+              else
+                IconTile(Icons.request_quote_rounded, color: StatusChip.loanColor(loan.status)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      showMember ? loan.memberName : (loan.productName ?? 'Crédit'),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${loan.loanNumber} · ${showMember ? loan.productName : dateShort(loan.createdAt)}',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              StatusChip.loan(loan.status, loanStatusLabels[loan.status]!),
+            ],
           ),
-          StatusChip.loan(loan.status, loanStatusLabels[loan.status]!),
-        ]),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: _kv('Montant', money(loan.amount, loan.currency))),
-          Expanded(child: _kv('Durée', '${loan.durationMonths} mois')),
-          Expanded(
-            child: loan.isRepaying
-                ? _kv('Reste', money(loan.remaining, loan.currency))
-                : _kv('Mensualité', money(loan.installment, loan.currency)),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _kv('Montant', money(loan.amount, loan.currency))),
+              Expanded(child: _kv('Durée', '${loan.durationMonths} mois')),
+              Expanded(
+                child: loan.isRepaying
+                    ? _kv('Reste', money(loan.remaining, loan.currency))
+                    : _kv('Mensualité', money(loan.installment, loan.currency)),
+              ),
+            ],
           ),
-        ]),
-        if (loan.isRepaying) ...[
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(value: loan.progress, minHeight: 6, backgroundColor: AppColors.border),
-          ),
+          if (loan.isRepaying) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: LinearProgressIndicator(value: loan.progress, minHeight: 7),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 
-  Widget _kv(String k, String v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(k, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-        const SizedBox(height: 2),
-        Text(v, style: const TextStyle(fontWeight: FontWeight.w600)),
-      ]);
+  Widget _kv(String k, String v) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(k, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+      const SizedBox(height: 3),
+      Text(v, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+    ],
+  );
 }
 
 // ======================================================= Demande + simulateur
@@ -156,7 +192,7 @@ class _LoanRequestPageState extends State<LoanRequestPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Demande de crédit')),
+      appBar: AppBar(title: const Text('Nouveau crédit')),
       body: AsyncView<List<LoanProduct>>(
         load: Api.products,
         builder: (context, products, _) {
@@ -167,12 +203,11 @@ class _LoanRequestPageState extends State<LoanRequestPage> {
             child: Form(
               key: _form,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                 children: [
-                  const Text('Choisissez un produit', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  const SizedBox(height: 10),
+                  const SectionTitle('1. Choisissez un produit', top: 4),
                   SizedBox(
-                    height: 118,
+                    height: 128,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: products.length,
@@ -186,10 +221,10 @@ class _LoanRequestPageState extends State<LoanRequestPage> {
                   ),
                   if (p != null) ...[
                     if (p.description != null) ...[
-                      const SizedBox(height: 10),
-                      Text(p.description!, style: const TextStyle(color: AppColors.muted)),
+                      const SizedBox(height: 12),
+                      Text(p.description!, style: const TextStyle(color: AppColors.body)),
                     ],
-                    const SectionTitle('Simulation'),
+                    const SectionTitle('2. Simulez'),
                     _Simulator(
                       product: p,
                       amount: _amount,
@@ -197,49 +232,99 @@ class _LoanRequestPageState extends State<LoanRequestPage> {
                       onAmount: (v) => setState(() => _amount = v),
                       onMonths: (v) => setState(() => _months = v),
                     ),
-                    const SectionTitle('Votre demande'),
-                    TextFormField(
-                      controller: _purpose,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                          labelText: 'Objet du crédit', hintText: 'Ex : achat de stock pour ma boutique au marché Virunga'),
-                      validator: requiredField,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _income,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: 'Revenu mensuel estimé (${p.currency})'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(controller: _gName, decoration: const InputDecoration(labelText: 'Nom de l\'avaliste (garant)')),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _gPhone,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Téléphone de l\'avaliste'),
-                    ),
-                    const SectionTitle('Pièces justificatives'),
-                    for (final f in _files)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.description_outlined),
-                        title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _files.remove(f))),
+                    const SectionTitle('3. Votre dossier'),
+                    AppCard(
+                      child: Column(
+                        children: [
+                          TextFormField(
+                            controller: _purpose,
+                            maxLines: 3,
+                            decoration: const InputDecoration(
+                              labelText: 'Objet du crédit',
+                              hintText: 'Ex : achat de stock pour ma boutique au marché Virunga',
+                            ),
+                            validator: requiredField,
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _income,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(labelText: 'Revenu mensuel estimé (${p.currency})'),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _gName,
+                            decoration: const InputDecoration(labelText: 'Nom de l\'avaliste (garant)'),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _gPhone,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(labelText: 'Téléphone de l\'avaliste'),
+                          ),
+                        ],
                       ),
-                    OutlinedButton.icon(
-                      onPressed: _pickFiles,
-                      icon: const Icon(Icons.attach_file_rounded),
-                      label: const Text('Ajouter (pièce d\'identité, facture…)'),
                     ),
+                    const SectionTitle('4. Pièces justificatives'),
+                    for (final f in _files)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: AppCard(
+                          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.description_rounded, color: AppColors.primary),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              IconButton(
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: () => setState(() => _files.remove(f)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    _DropZone(onTap: _pickFiles),
                     const SizedBox(height: 28),
-                    BusyButton(label: 'Envoyer la demande', onPressed: _submit),
+                    BusyButton(label: 'Envoyer ma demande', icon: Icons.send_rounded, onPressed: _submit),
                   ],
                 ],
               ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _DropZone extends StatelessWidget {
+  const _DropZone({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 22),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35), width: 1.4),
+        ),
+        child: const Column(
+          children: [
+            Icon(Icons.cloud_upload_rounded, color: AppColors.primary, size: 30),
+            SizedBox(height: 6),
+            Text(
+              'Ajouter des documents',
+              style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+            ),
+            Text('Pièce d\'identité, factures… (PDF, JPG, PNG)', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          ],
+        ),
       ),
     );
   }
@@ -255,27 +340,39 @@ class _ProductTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: 170,
-        padding: const EdgeInsets.all(14),
+        duration: const Duration(milliseconds: 160),
+        width: 180,
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: selected ? AppColors.primary : AppColors.border),
+          gradient: selected ? AppColors.heroGradient : null,
+          color: selected ? null : AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: selected ? Colors.transparent : AppColors.border),
+          boxShadow: cardShadow,
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(product.name,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              product.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.text)),
-          const Spacer(),
-          Text('${product.monthlyRate.toStringAsFixed(1)} % / mois',
-              style: TextStyle(color: selected ? Colors.white70 : AppColors.muted, fontSize: 12)),
-          Text('jusqu\'à ${money(product.maxAmount, product.currency)}',
-              style: TextStyle(color: selected ? Colors.white : AppColors.text, fontSize: 12.5, fontWeight: FontWeight.w600)),
-        ]),
+              style: TextStyle(fontWeight: FontWeight.w800, color: selected ? Colors.white : AppColors.text, height: 1.2),
+            ),
+            const Spacer(),
+            Text(
+              '${product.monthlyRate.toStringAsFixed(1)} % / mois',
+              style: TextStyle(color: selected ? Colors.white70 : AppColors.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'jusqu\'à ${money(product.maxAmount, product.currency)}',
+              style: TextStyle(color: selected ? Colors.white : AppColors.text, fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -305,54 +402,110 @@ class _Simulator extends StatelessWidget {
     final step = p.currency == 'USD' ? 10.0 : 5000.0;
     final divisions = ((p.maxAmount - p.minAmount) / step).round();
 
-    return PaddedCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Text('Montant', style: TextStyle(color: AppColors.muted)),
-          const Spacer(),
-          Text(money(a, p.currency), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-        ]),
-        Slider(
-          value: a,
-          min: p.minAmount,
-          max: p.maxAmount,
-          divisions: divisions > 0 ? divisions : null,
-          onChanged: onAmount,
-        ),
-        Row(children: [
-          const Text('Durée', style: TextStyle(color: AppColors.muted)),
-          const Spacer(),
-          Text('$m mois', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-        ]),
-        if (p.maxMonths > p.minMonths)
-          Slider(
-            value: m.toDouble(),
-            min: p.minMonths.toDouble(),
-            max: p.maxMonths.toDouble(),
-            divisions: p.maxMonths - p.minMonths,
-            onChanged: (v) => onMonths(v.round()),
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Text(
+                      'Montant',
+                      style: TextStyle(color: AppColors.body, fontWeight: FontWeight.w600),
+                    ),
+                    const Spacer(),
+                    Text(money(a, p.currency), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                  ],
+                ),
+                Slider(
+                  value: a,
+                  min: p.minAmount,
+                  max: p.maxAmount,
+                  divisions: divisions > 0 ? divisions : null,
+                  onChanged: onAmount,
+                ),
+                Row(
+                  children: [
+                    const Text(
+                      'Durée',
+                      style: TextStyle(color: AppColors.body, fontWeight: FontWeight.w600),
+                    ),
+                    const Spacer(),
+                    Text('$m mois', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                  ],
+                ),
+                if (p.maxMonths > p.minMonths)
+                  Slider(
+                    value: m.toDouble(),
+                    min: p.minMonths.toDouble(),
+                    max: p.maxMonths.toDouble(),
+                    divisions: p.maxMonths - p.minMonths,
+                    onChanged: (v) => onMonths(v.round()),
+                  ),
+              ],
+            ),
           ),
-        const Divider(height: 24),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12)),
-          child: Column(children: [
-            const Text('Mensualité estimée', style: TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 4),
-            Text(money(inst, p.currency),
-                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.primary)),
-          ]),
-        ),
-        const SizedBox(height: 8),
-        InfoRow('Coût total des intérêts', money(total - a, p.currency)),
-        InfoRow('Total à rembourser', money(total, p.currency), bold: true),
-        if (p.feePercent > 0) InfoRow('Frais de dossier (${p.feePercent} %)', money(a * p.feePercent / 100, p.currency)),
-        if (p.minSavingsPercent > 0)
-          InfoRow('Épargne requise (${p.minSavingsPercent} %)', money(a * p.minSavingsPercent / 100, p.currency)),
-      ]),
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(gradient: AppColors.heroGradient, borderRadius: BorderRadius.circular(14)),
+            child: Column(
+              children: [
+                Text('Mensualité estimée', style: TextStyle(color: Colors.white.withValues(alpha: 0.7))),
+                const SizedBox(height: 4),
+                Text(
+                  money(inst, p.currency),
+                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -1),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _mini('Intérêts', money(total - a, p.currency)),
+                    _mini('Total', money(total, p.currency)),
+                    if (p.feePercent > 0) _mini('Frais', money(a * p.feePercent / 100, p.currency)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (p.minSavingsPercent > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.muted),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Épargne requise : ${money(a * p.minSavingsPercent / 100, p.currency)} (${p.minSavingsPercent} %) sur votre compte ${p.currency}',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
+
+  Widget _mini(String k, String v) => Expanded(
+    child: Column(
+      children: [
+        Text(k, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11.5)),
+        const SizedBox(height: 2),
+        Text(
+          v,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+        ),
+      ],
+    ),
+  );
 }
 
 // ================================================================ Détail
@@ -376,7 +529,7 @@ class LoanDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Détail du crédit')),
+      appBar: AppBar(title: const Text('Mon crédit')),
       body: AsyncView<LoanDetailData>(
         load: () => loadLoanDetail(id),
         builder: (context, d, reload) {
@@ -386,28 +539,47 @@ class LoanDetailPage extends StatelessWidget {
             onRefresh: reload,
             child: Constrained(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                 children: [
                   LoanSummaryCard(loan: l),
                   if (l.isRepaying) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     FilledButton.icon(
                       onPressed: () => showPaySheet(context, loan: l, suggested: next?.remaining),
-                      icon: const Icon(Icons.payments_outlined),
-                      label: Text(next != null ? 'Payer l\'échéance (${money(next.remaining, l.currency)})' : 'Rembourser'),
+                      icon: const Icon(Icons.bolt_rounded),
+                      label: Text(next != null ? 'Payer ${money(next.remaining, l.currency)}' : 'Rembourser'),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
-                      onPressed: () => _repayFromSavings(context, l, next),
-                      icon: const Icon(Icons.savings_outlined),
+                      onPressed: () async {
+                        final r = await askAmount(
+                          context,
+                          title: 'Payer depuis mon épargne',
+                          currency: l.currency,
+                          initial: next?.remaining,
+                          max: l.remaining,
+                          subtitle: 'Le montant sera prélevé sur votre compte d\'épargne ${l.currency}.',
+                          confirmLabel: 'Payer',
+                        );
+                        if (r != null && context.mounted) {
+                          await runAction(context, () => Api.repayFromSavings(l.id, r.amount), success: 'Remboursement effectué');
+                        }
+                      },
+                      icon: const Icon(Icons.account_balance_wallet_outlined),
                       label: const Text('Payer depuis mon épargne'),
                     ),
                   ],
                   if (l.isOpenRequest) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     OutlinedButton(
                       onPressed: () async {
-                        if (await confirm(context, 'Annuler la demande ?', 'Cette action est définitive.', danger: true) &&
+                        if (await confirm(
+                              context,
+                              'Annuler la demande ?',
+                              'Cette action est définitive.',
+                              danger: true,
+                              ok: 'Annuler la demande',
+                            ) &&
                             context.mounted) {
                           await runAction(context, () => Api.cancelLoan(l.id), success: 'Demande annulée');
                         }
@@ -417,13 +589,23 @@ class LoanDetailPage extends StatelessWidget {
                     ),
                   ],
                   if (l.reviewNote != null && l.reviewNote!.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    PaddedCard(
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Icon(Icons.info_outline_rounded, color: AppColors.muted, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text('Note du comité : ${l.reviewNote}')),
-                      ]),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: l.status == 'rejected' ? AppColors.dangerSoft : AppColors.infoSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.forum_rounded, color: l.status == 'rejected' ? AppColors.danger : AppColors.info, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text('Note du comité : ${l.reviewNote}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                   if (d.installments.isNotEmpty) ...[
@@ -436,18 +618,23 @@ class LoanDetailPage extends StatelessWidget {
                   DocumentsSection(loan: l, documents: d.documents),
                   if (d.txns.isNotEmpty) ...[
                     const SectionTitle('Mouvements'),
-                    PaddedCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                      child: Column(children: [
-                        for (final t in d.txns)
-                          TxnTile(
-                            title: txTypeLabels[t.type]!,
-                            subtitle: '${methodLabels[t.method]} · ${dateTime(t.createdAt)}',
-                            amount: t.amount,
-                            currency: t.currency,
-                            credit: t.type == 'loan_disbursement',
-                          ),
-                      ]),
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      child: Column(
+                        children: [
+                          for (final (i, t) in d.txns.indexed) ...[
+                            if (i > 0) const Divider(indent: 56),
+                            TxnTile(
+                              type: t.type,
+                              title: txTypeLabels[t.type]!,
+                              subtitle: '${methodLabels[t.method]} · ${dateTime(t.createdAt)}',
+                              amount: t.amount,
+                              currency: t.currency,
+                              credit: t.type == 'loan_disbursement',
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ],
                 ],
@@ -458,28 +645,6 @@ class LoanDetailPage extends StatelessWidget {
       ),
     );
   }
-
-  Future<void> _repayFromSavings(BuildContext context, Loan l, Installment? next) async {
-    final ctrl = TextEditingController(text: next?.remaining.toStringAsFixed(l.currency == 'CDF' ? 0 : 2) ?? '');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Payer depuis l\'épargne'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(labelText: 'Montant (${l.currency})'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Payer')),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    if (amountField(ctrl.text) != null) return showMessage(context, 'Montant invalide', error: true);
-    await runAction(context, () => Api.repayFromSavings(l.id, parseAmount(ctrl.text)), success: 'Remboursement effectué');
-  }
 }
 
 class LoanSummaryCard extends StatelessWidget {
@@ -489,41 +654,77 @@ class LoanSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = loan;
-    return PaddedCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text(l.productName ?? 'Crédit', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+    final repaying = l.isRepaying || l.status == 'completed';
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.productName ?? 'Crédit', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                      Text(l.loanNumber, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                    ],
+                  ),
+                ),
+                StatusChip.loan(l.status, loanStatusLabels[l.status]!),
+              ],
+            ),
           ),
-          StatusChip.loan(l.status, loanStatusLabels[l.status]!),
-        ]),
-        Text(l.loanNumber, style: const TextStyle(color: AppColors.muted)),
-        const SizedBox(height: 16),
-        if (l.isRepaying || l.status == 'completed') ...[
-          const Text('Reste à payer', style: TextStyle(color: AppColors.muted, fontSize: 13)),
-          Text(money(l.remaining, l.currency), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(value: l.progress, minHeight: 8, backgroundColor: AppColors.border),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  repaying ? 'Reste à payer' : 'Montant demandé',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+                Text(
+                  money(repaying ? l.remaining : l.amount, l.currency),
+                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1.2),
+                ),
+                if (repaying) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: LinearProgressIndicator(value: l.progress, minHeight: 8),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${money(l.amountPaid, l.currency)} payés sur ${money(l.totalDue, l.currency)}',
+                    style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                  ),
+                ],
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
-          Text('${money(l.amountPaid, l.currency)} payés sur ${money(l.totalDue, l.currency)}',
-              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
           const Divider(height: 28),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Column(
+              children: [
+                InfoRow('Montant emprunté', money(l.amount, l.currency)),
+                InfoRow('Durée', '${l.durationMonths} mois'),
+                InfoRow('Taux mensuel', '${l.monthlyRate} %'),
+                InfoRow('Mensualité', money(l.installment, l.currency)),
+                InfoRow('Total des intérêts', money(l.totalInterest, l.currency)),
+                if (l.feeAmount > 0) InfoRow('Frais de dossier', money(l.feeAmount, l.currency)),
+                InfoRow('Demandé le', dateShort(l.createdAt)),
+                if (l.disbursedAt != null) InfoRow('Décaissé le', dateShort(l.disbursedAt)),
+                InfoRow('Objet', l.purpose),
+                if (l.guarantorName != null) InfoRow('Avaliste', '${l.guarantorName} ${l.guarantorPhone ?? ''}'),
+              ],
+            ),
+          ),
         ],
-        InfoRow('Montant emprunté', money(l.amount, l.currency)),
-        InfoRow('Durée', '${l.durationMonths} mois'),
-        InfoRow('Taux mensuel', '${l.monthlyRate} %'),
-        InfoRow('Mensualité', money(l.installment, l.currency)),
-        InfoRow('Total des intérêts', money(l.totalInterest, l.currency)),
-        if (l.feeAmount > 0) InfoRow('Frais de dossier', money(l.feeAmount, l.currency)),
-        InfoRow('Demandé le', dateShort(l.createdAt)),
-        if (l.disbursedAt != null) InfoRow('Décaissé le', dateShort(l.disbursedAt)),
-        InfoRow('Objet', l.purpose),
-        if (l.guarantorName != null) InfoRow('Avaliste', '${l.guarantorName} ${l.guarantorPhone ?? ''}'),
-      ]),
+      ),
     );
   }
 }
@@ -535,39 +736,58 @@ class InstallmentsTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PaddedCard(
+    return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Column(children: [
-        for (final (idx, i) in installments.indexed) ...[
-          if (idx > 0) const Divider(),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(children: [
-              CircleAvatar(
-                radius: 15,
-                backgroundColor: StatusChip.generic(i.status).withValues(alpha: 0.12),
-                child: i.status == 'paid'
-                    ? const Icon(Icons.check_rounded, size: 16, color: AppColors.success)
-                    : Text('${i.number}',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: StatusChip.generic(i.status))),
+      child: Column(
+        children: [
+          for (final (idx, i) in installments.indexed) ...[
+            if (idx > 0) const Divider(indent: 46),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: i.status == 'paid' ? AppColors.success : StatusChip.generic(i.status).withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: i.status == 'paid'
+                        ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+                        : Text(
+                            '${i.number}',
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: StatusChip.generic(i.status)),
+                          ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(dateShort(i.dueDate), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(
+                          'Capital ${money(i.principal, currency)} · Intérêts ${money(i.interest, currency)}',
+                          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(money(i.amountDue, currency), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 3),
+                      StatusChip(installmentStatusLabels[i.status]!, color: StatusChip.generic(i.status)),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(dateShort(i.dueDate), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text('Capital ${money(i.principal, currency)} · Intérêts ${money(i.interest, currency)}',
-                      style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                ]),
-              ),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(money(i.amountDue, currency), style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text(installmentStatusLabels[i.status]!,
-                    style: TextStyle(color: StatusChip.generic(i.status), fontSize: 12, fontWeight: FontWeight.w600)),
-              ]),
-            ]),
-          ),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -579,22 +799,31 @@ class _PlannedSchedule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lines = simulateSchedule(loan.amount, loan.monthlyRate, loan.durationMonths);
-    return PaddedCard(
+    return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Column(children: [
-        for (final l in lines)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(children: [
-              SizedBox(width: 56, child: Text('Mois ${l.number}', style: const TextStyle(color: AppColors.muted))),
-              Expanded(
-                child: Text('Capital ${money(l.principal, loan.currency)}',
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+      child: Column(
+        children: [
+          for (final l in lines)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 64,
+                    child: Text('Mois ${l.number}', style: const TextStyle(color: AppColors.muted)),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Capital ${money(l.principal, loan.currency)}',
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                    ),
+                  ),
+                  Text(money(l.total, loan.currency), style: const TextStyle(fontWeight: FontWeight.w700)),
+                ],
               ),
-              Text(money(l.total, loan.currency), style: const TextStyle(fontWeight: FontWeight.w600)),
-            ]),
-          ),
-      ]),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -608,39 +837,49 @@ class DocumentsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final canAdd = loan.isOpenRequest;
     if (documents.isEmpty && !canAdd) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SectionTitle('Documents'),
-      for (final doc in documents)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: PaddedCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            onTap: () async {
-              await runAction(context, () async {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Documents'),
+        for (final doc in documents)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () => runAction(context, () async {
                 final url = await Api.signedUrl(doc.path);
                 await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-              });
-            },
-            child: Row(children: [
-              const Icon(Icons.description_outlined, color: AppColors.primary),
-              const SizedBox(width: 12),
-              Expanded(child: Text(doc.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              const Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.muted),
-            ]),
+              }),
+              child: Row(
+                children: [
+                  const IconTile(Icons.description_rounded, size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      doc.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  const Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.muted),
+                ],
+              ),
+            ),
           ),
-        ),
-      if (canAdd)
-        OutlinedButton.icon(
-          onPressed: () async {
-            final f = await FilePicker.pickFile();
-            if (f == null) return;
-            final bytes = await f.xFile.readAsBytes();
-            if (!context.mounted) return;
-            await runAction(context, () => Api.addLoanDocument(loan.id, bytes, f.name), success: 'Document ajouté');
-          },
-          icon: const Icon(Icons.attach_file_rounded),
-          label: const Text('Ajouter un document'),
-        ),
-    ]);
+        if (canAdd)
+          OutlinedButton.icon(
+            onPressed: () async {
+              final f = await FilePicker.pickFile();
+              if (f == null) return;
+              final bytes = await f.xFile.readAsBytes();
+              if (!context.mounted) return;
+              await runAction(context, () => Api.addLoanDocument(loan.id, bytes, f.name), success: 'Document ajouté');
+            },
+            icon: const Icon(Icons.attach_file_rounded),
+            label: const Text('Ajouter un document'),
+          ),
+      ],
+    );
   }
 }

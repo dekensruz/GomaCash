@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 
 import '../features/admin/admin_loans_pages.dart';
 import '../features/admin/admin_shell.dart';
+import '../features/admin/cash_page.dart';
 import '../features/admin/dashboard_page.dart';
 import '../features/admin/members_pages.dart';
 import '../features/admin/misc_admin_pages.dart';
+import '../features/admin/stats_page.dart';
 import '../features/auth/auth_pages.dart';
 import '../features/client/client_shell.dart';
 import '../features/client/home_page.dart';
@@ -52,14 +54,25 @@ final router = GoRouter(
 
     // ---------------------------------------------------- Espace membre
     GoRoute(path: '/app/loans/new', builder: (_, _) => const LoanRequestPage()),
-    GoRoute(path: '/app/loans/:id', builder: (_, s) => LoanDetailPage(id: s.pathParameters['id']!)),
+    GoRoute(
+      path: '/app/loans/:id',
+      builder: (_, s) => LoanDetailPage(id: s.pathParameters['id']!),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (_, _, shell) => ClientShell(shell: shell),
       branches: [
-        StatefulShellBranch(routes: [GoRoute(path: '/app', builder: (_, _) => const HomePage())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/app/savings', builder: (_, _) => const SavingsPage())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/app/loans', builder: (_, _) => const LoansPage())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/app/profile', builder: (_, _) => const ProfilePage())]),
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/app', builder: (_, _) => const HomePage())],
+        ),
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/app/savings', builder: (_, _) => const SavingsPage())],
+        ),
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/app/loans', builder: (_, _) => const LoansPage())],
+        ),
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/app/profile', builder: (_, _) => const ProfilePage())],
+        ),
       ],
     ),
 
@@ -70,9 +83,17 @@ final router = GoRouter(
         GoRoute(path: '/admin', builder: (_, _) => const DashboardPage()),
         GoRoute(path: '/admin/members', builder: (_, _) => const MembersPage()),
         GoRoute(path: '/admin/members/new', builder: (_, _) => const NewMemberPage()),
-        GoRoute(path: '/admin/members/:id', builder: (_, s) => MemberDetailPage(id: s.pathParameters['id']!)),
+        GoRoute(
+          path: '/admin/members/:id',
+          builder: (_, s) => MemberDetailPage(id: s.pathParameters['id']!),
+        ),
         GoRoute(path: '/admin/loans', builder: (_, _) => const AdminLoansPage()),
-        GoRoute(path: '/admin/loans/:id', builder: (_, s) => AdminLoanDetailPage(id: s.pathParameters['id']!)),
+        GoRoute(
+          path: '/admin/loans/:id',
+          builder: (_, s) => AdminLoanDetailPage(id: s.pathParameters['id']!),
+        ),
+        GoRoute(path: '/admin/cash', builder: (_, _) => const CashPage()),
+        GoRoute(path: '/admin/stats', builder: (_, _) => const StatsPage()),
         GoRoute(path: '/admin/transactions', builder: (_, _) => const TransactionsPage()),
         GoRoute(path: '/admin/products', builder: (_, _) => const ProductsPage()),
         GoRoute(path: '/admin/broadcast', builder: (_, _) => const BroadcastPage()),

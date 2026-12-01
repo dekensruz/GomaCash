@@ -94,7 +94,7 @@ export function initMobileMoney(p: {
     },
     paymentChannel: {
       channel: "MOBILEMONEY",
-      provider: p.provider, // AIRTEL | ORANGE | MPESA | AFRICELL ...
+      provider: p.provider, // MPESA | AIRTEL | ORANGE
       walletID: p.walletId, // +243XXXXXXXXX
       callbackUrl: p.callbackUrl,
     },

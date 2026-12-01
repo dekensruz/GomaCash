@@ -10,27 +10,15 @@ import '../../core/widgets.dart';
 import '../../data/api.dart';
 import '../../models/models.dart';
 
-class _Operator {
-  final String code, label;
-  final Color color;
-  const _Operator(this.code, this.label, this.color);
-}
-
 const _mobileOperators = [
-  _Operator('MPESA', 'M-Pesa', Color(0xFFE60000)),
-  _Operator('AIRTEL', 'Airtel Money', Color(0xFFED1C24)),
-  _Operator('ORANGE', 'Orange Money', Color(0xFFFF7900)),
-  _Operator('AFRICELL', 'Afrimoney', Color(0xFF6A1B9A)),
+  ('MPESA', 'M-Pesa', 'Vodacom'),
+  ('AIRTEL', 'Airtel Money', 'Airtel'),
+  ('ORANGE', 'Orange Money', 'Orange'),
 ];
 
-const _cards = [
-  _Operator('VISA', 'Visa', Color(0xFF1A1F71)),
-  _Operator('MASTERCARD', 'Mastercard', Color(0xFFEB001B)),
-];
+const _cards = [('VISA', 'Visa', 'Carte bancaire'), ('MASTERCARD', 'Mastercard', 'Carte bancaire')];
 
-/// Ouvre la feuille de paiement MaishaPay.
-/// - dépôt : [account] renseigné
-/// - remboursement : [loan] renseigné
+/// Feuille de paiement MaishaPay : dépôt ([account]) ou remboursement ([loan]).
 Future<void> showPaySheet(BuildContext context, {SavingsAccount? account, Loan? loan, double? suggested}) {
   return showModalBottomSheet(
     context: context,
@@ -54,7 +42,9 @@ enum _Step { form, waiting, done }
 
 class _PaySheetState extends State<_PaySheet> {
   final _form = GlobalKey<FormState>();
-  late final _amount = TextEditingController(text: widget.suggested?.toStringAsFixed(widget.loan?.currency == 'CDF' ? 0 : 2) ?? '');
+  late final _amount = TextEditingController(
+    text: widget.suggested?.toStringAsFixed((widget.account?.currency ?? widget.loan?.currency) == 'CDF' ? 0 : 2) ?? '',
+  );
   final _phone = TextEditingController(text: AppSession.instance.profile?.phone ?? '+243');
   String _channel = 'MOBILEMONEY';
   String _provider = 'MPESA';
@@ -93,15 +83,11 @@ class _PaySheetState extends State<_PaySheet> {
       if (_channel == 'CARD' && p.paymentPage != null) {
         await launchUrl(Uri.parse(p.paymentPage!), mode: LaunchMode.externalApplication);
       }
-      _startPolling();
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(seconds: 5), (_) => _check());
     } catch (e) {
       setState(() => _error = friendlyError(e));
     }
-  }
-
-  void _startPolling() {
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _check());
   }
 
   Future<void> _check() async {
@@ -115,8 +101,8 @@ class _PaySheetState extends State<_PaySheet> {
         _timer?.cancel();
         setState(() => _step = _Step.done);
       }
-    } catch (_) {/* nouvelle tentative au prochain tick */}
-    if (_polls > 60) _timer?.cancel(); // ~5 min
+    } catch (_) {}
+    if (_polls > 60) _timer?.cancel();
   }
 
   @override
@@ -124,7 +110,8 @@ class _PaySheetState extends State<_PaySheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: AnimatedSize(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
         child: switch (_step) {
           _Step.form => _buildForm(),
           _Step.waiting => _buildWaiting(),
@@ -135,7 +122,7 @@ class _PaySheetState extends State<_PaySheet> {
   }
 
   Widget _buildForm() {
-    final operators = _channel == 'CARD' ? _cards : _mobileOperators;
+    final options = _channel == 'CARD' ? _cards : _mobileOperators;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       child: Form(
@@ -143,73 +130,117 @@ class _PaySheetState extends State<_PaySheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(_isDeposit ? 'Déposer sur mon épargne' : 'Rembourser mon crédit',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              _isDeposit ? 'Déposer de l\'argent' : 'Rembourser mon crédit',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 4),
             Text(
               _isDeposit
-                  ? 'Compte ${widget.account!.accountNumber}'
-                  : 'Crédit ${widget.loan!.loanNumber} · reste ${money(widget.loan!.remaining, _currency)}',
+                  ? 'Vers l\'épargne $_currency · ${widget.account!.accountNumber}'
+                  : '${widget.loan!.loanNumber} · reste ${money(widget.loan!.remaining, _currency)}',
               style: const TextStyle(color: AppColors.muted),
             ),
-            const SizedBox(height: 20),
-            TextFormField(
-              controller: _amount,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-              decoration: InputDecoration(labelText: 'Montant', suffixText: _currency == 'USD' ? 'USD' : 'FC'),
-              validator: (v) {
-                final err = amountField(v);
-                if (err != null) return err;
-                if (!_isDeposit && parseAmount(v!) > widget.loan!.remaining + 0.009) return 'Supérieur au reste à payer';
-                return null;
-              },
-            ),
-            const SizedBox(height: 18),
-            if (_currency == 'USD')
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'MOBILEMONEY', label: Text('Mobile Money'), icon: Icon(Icons.phone_android_rounded)),
-                  ButtonSegment(value: 'CARD', label: Text('Carte'), icon: Icon(Icons.credit_card_rounded)),
+            const SizedBox(height: 22),
+            // Montant façon terminal de paiement
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(16)),
+              child: Column(
+                children: [
+                  const Text(
+                    'Montant',
+                    style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                  TextFormField(
+                    controller: _amount,
+                    textAlign: TextAlign.center,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1, color: AppColors.text),
+                    decoration: InputDecoration(
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      hintText: '0',
+                      suffixText: _currency == 'USD' ? '\$' : 'FC',
+                      suffixStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.muted),
+                    ),
+                    validator: (v) {
+                      final err = amountField(v);
+                      if (err != null) return err;
+                      if (!_isDeposit && parseAmount(v!) > widget.loan!.remaining + 0.009) return 'Supérieur au reste à payer';
+                      return null;
+                    },
+                  ),
                 ],
-                selected: {_channel},
-                onSelectionChanged: (s) => setState(() {
-                  _channel = s.first;
-                  _provider = _channel == 'CARD' ? 'VISA' : 'MPESA';
+              ),
+            ),
+            const SizedBox(height: 22),
+            if (_currency == 'USD') ...[
+              _MethodSwitch(
+                value: _channel,
+                onChanged: (c) => setState(() {
+                  _channel = c;
+                  _provider = c == 'CARD' ? 'VISA' : 'MPESA';
                 }),
               ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final o in operators)
-                  ChoiceChip(
-                    label: Text(o.label),
-                    selected: _provider == o.code,
-                    avatar: CircleAvatar(backgroundColor: o.color, radius: 6),
-                    onSelected: (_) => setState(() => _provider = o.code),
-                  ),
-              ],
-            ),
+              const SizedBox(height: 14),
+            ],
+            const Text('Payer avec', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            for (final (code, name, sub) in options)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _ProviderTile(
+                  code: code,
+                  name: name,
+                  subtitle: sub,
+                  selected: _provider == code,
+                  onTap: () => setState(() => _provider = code),
+                ),
+              ),
             if (_channel == 'MOBILEMONEY') ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Numéro Mobile Money', prefixIcon: Icon(Icons.phone_outlined)),
+                decoration: const InputDecoration(labelText: 'Numéro Mobile Money', prefixIcon: Icon(Icons.phone_iphone_rounded)),
                 validator: (v) => (v ?? '').replaceAll(RegExp(r'\D'), '').length < 9 ? 'Numéro invalide' : null,
               ),
             ],
             if (_error != null) ...[
               const SizedBox(height: 14),
-              Text(_error!, style: const TextStyle(color: AppColors.danger)),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
             const SizedBox(height: 20),
-            BusyButton(label: 'Payer avec MaishaPay', icon: Icons.lock_rounded, onPressed: _pay),
-            const SizedBox(height: 10),
-            const Text('Paiement sécurisé par MaishaPay',
-                textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            BusyButton(label: 'Continuer', icon: Icons.lock_rounded, onPressed: _pay),
+            const SizedBox(height: 12),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.verified_user_rounded, size: 14, color: AppColors.muted),
+                SizedBox(width: 6),
+                Text('Paiement sécurisé par MaishaPay', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              ],
+            ),
           ],
         ),
       ),
@@ -219,35 +250,42 @@ class _PaySheetState extends State<_PaySheet> {
   Widget _buildWaiting() {
     final card = _channel == 'CARD';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 8),
-          const SizedBox(width: 56, height: 56, child: CircularProgressIndicator(strokeWidth: 3)),
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              const SizedBox(width: 92, height: 92, child: CircularProgressIndicator(strokeWidth: 3)),
+              ProviderLogo(_provider, size: 64),
+            ],
+          ),
           const SizedBox(height: 24),
-          Text(card ? 'Finalisez le paiement par carte' : 'Confirmez sur votre téléphone',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              textAlign: TextAlign.center),
+          Text(
+            card ? 'Finalisez le paiement par carte' : 'Confirmez sur votre téléphone',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 8),
           Text(
             card
                 ? 'Une page de paiement sécurisée s\'est ouverte. Revenez ici une fois le paiement terminé.'
-                : 'Une demande de ${money(_payment!.amount, _currency)} a été envoyée au ${_phone.text}. '
-                    'Saisissez votre code PIN pour valider.',
+                : 'Une demande de ${money(_payment!.amount, _currency)} a été envoyée au ${_phone.text}. Saisissez votre code PIN pour valider.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.muted),
+            style: const TextStyle(color: AppColors.body, height: 1.45),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text('Réf. ${_payment!.reference}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 24),
-          if (card && _payment!.paymentPage != null)
+          if (card && _payment!.paymentPage != null) ...[
             OutlinedButton(
               onPressed: () => launchUrl(Uri.parse(_payment!.paymentPage!), mode: LaunchMode.externalApplication),
               child: const Text('Rouvrir la page de paiement'),
             ),
-          const SizedBox(height: 8),
-          BusyButton(label: "J'ai validé, vérifier", outlined: true, onPressed: _check),
+            const SizedBox(height: 8),
+          ],
+          BusyButton(label: 'J\'ai validé, vérifier', outlined: true, onPressed: _check),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer (le paiement continue)')),
         ],
       ),
@@ -257,34 +295,151 @@ class _PaySheetState extends State<_PaySheet> {
   Widget _buildDone() {
     final ok = _payment!.status == 'success';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: (ok ? AppColors.success : AppColors.danger).withValues(alpha: 0.1),
-              shape: BoxShape.circle,
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.6, end: 1),
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.elasticOut,
+            builder: (_, s, child) => Transform.scale(scale: s, child: child),
+            child: Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(color: ok ? AppColors.success : AppColors.danger, shape: BoxShape.circle),
+              child: Icon(ok ? Icons.check_rounded : Icons.close_rounded, color: Colors.white, size: 46),
             ),
-            child: Icon(ok ? Icons.check_rounded : Icons.close_rounded,
-                color: ok ? AppColors.success : AppColors.danger, size: 40),
           ),
-          const SizedBox(height: 20),
-          Text(ok ? 'Paiement réussi' : 'Paiement ${paymentStatusLabels[_payment!.status]?.toLowerCase()}',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 22),
+          Text(
+            ok ? 'Paiement réussi' : 'Paiement ${paymentStatusLabels[_payment!.status]?.toLowerCase()}',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          if (ok)
+            Text(
+              money(_payment!.amount, _currency),
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -1),
+            ),
+          const SizedBox(height: 6),
           Text(
             ok
-                ? '${money(_payment!.amount, _currency)} ${_isDeposit ? 'ont été crédités sur votre épargne' : 'ont été imputés sur votre crédit'}.'
+                ? (_isDeposit ? 'crédités sur votre épargne.' : 'imputés sur votre crédit.')
                 : 'Aucun montant n\'a été prélevé. Vous pouvez réessayer.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.muted),
+            style: const TextStyle(color: AppColors.body),
           ),
-          const SizedBox(height: 24),
-          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Terminé')),
+          const SizedBox(height: 26),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Terminé'),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _MethodSwitch extends StatelessWidget {
+  const _MethodSwitch({required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget seg(String v, String label, IconData icon) => Expanded(
+      child: GestureDetector(
+        onTap: () => onChanged(v),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            color: value == v ? AppColors.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: value == v ? cardShadow : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: value == v ? AppColors.primary : AppColors.muted),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(fontWeight: FontWeight.w700, color: value == v ? AppColors.text : AppColors.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(13)),
+      child: Row(
+        children: [
+          seg('MOBILEMONEY', 'Mobile Money', Icons.phone_iphone_rounded),
+          seg('CARD', 'Carte', Icons.credit_card_rounded),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProviderTile extends StatelessWidget {
+  const _ProviderTile({
+    required this.code,
+    required this.name,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+  final String code, name, subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      decoration: BoxDecoration(
+        color: selected ? AppColors.primarySoft.withValues(alpha: 0.5) : AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: selected ? AppColors.primary : AppColors.border, width: selected ? 1.6 : 1),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ProviderLogo(code, size: 46),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                  ],
+                ),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected ? AppColors.primary : Colors.transparent,
+                  border: Border.all(color: selected ? AppColors.primary : AppColors.border, width: 2),
+                ),
+                child: selected ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
