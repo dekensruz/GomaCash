@@ -1,0 +1,16 @@
+project_id = "goma_cash"
+
+[functions.send-notification]
+verify_jwt = false   # protégée par l'en-tête x-webhook-secret
+
+[functions.maishapay-callback]
+verify_jwt = false   # appelée par MaishaPay ; le statut est re-vérifié auprès de l'API
+
+[functions.maishapay-init]
+verify_jwt = true
+
+[functions.maishapay-check]
+verify_jwt = true
+
+[functions.admin-create-member]
+verify_jwt = true
