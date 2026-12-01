@@ -21,7 +21,10 @@ Future<void> main() async {
   await initializeDateFormatting('fr');
   Intl.defaultLocale = 'fr';
 
-  await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabaseAnonKey);
+  await Supabase.initialize(
+    url: AppConfig.supabaseUrl,
+    publishableKey: AppConfig.supabaseAnonKey,
+  );
   await NotificationCenter.init();
   onNotificationTap = (data) {
     final ctx = router.routerDelegate.navigatorKey.currentContext;
