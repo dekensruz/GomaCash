@@ -28,6 +28,33 @@ function cfg() {
   };
 }
 
+const PROVIDER_NAMES: Record<string, string> = { ORANGE: "Orange Money", AIRTEL: "Airtel Money", MPESA: "M-Pesa", VISA: "Visa", MASTERCARD: "Mastercard" };
+
+/**
+ * Explication lisible d'un échec, à partir de la réponse de MaishaPay / de l'opérateur.
+ * Ex. Orange Money n'envoie pas de demande USSD quand le solde est insuffisant :
+ * on l'indique clairement au membre au lieu d'un « paiement échoué » générique.
+ */
+// deno-lint-ignore no-explicit-any
+export function failureReason(raw: any, provider?: string): string {
+  const op = PROVIDER_NAMES[(provider ?? "").toUpperCase()] ?? "Mobile Money";
+  const d = raw?.data ?? raw ?? {};
+  const text = [raw?.message, d.transactionDescription, d.description, d.message, d.reason, d.statusDescription, raw?.error]
+    .filter((v) => typeof v === "string" && v.trim()).join(" · ");
+  const t = text.toLowerCase();
+  if (/insuffi|balance|solde|not enough|low fund|fonds/.test(t)) {
+    return `Solde insuffisant sur votre compte ${op} (pensez aussi aux frais de l'opérateur). Rechargez puis réessayez.`;
+  }
+  if (/\bpin\b/.test(t)) return `Code PIN ${op} incorrect.`;
+  if (/cancel|annul|declined by (the )?(user|customer)|refus/.test(t)) return "Paiement refusé ou annulé sur le téléphone.";
+  if (/timeout|time out|expir|délai/.test(t)) return "Délai dépassé : la demande n'a pas été validée à temps.";
+  if (/msisdn|subscriber|not registered|unknown (number|wallet)|invalid (number|phone|wallet)|numéro/.test(t)) {
+    return `Ce numéro n'est pas un compte ${op} actif.`;
+  }
+  if (/limit|plafond/.test(t)) return `Plafond de transaction ${op} atteint.`;
+  return text ? text.slice(0, 200) : `Le paiement ${op} n'a pas abouti.`;
+}
+
 /** Convertit les différents libellés de statut renvoyés par MaishaPay. */
 export function normalizeStatus(value: unknown): NormalizedStatus {
   const s = String(value ?? "").toUpperCase();

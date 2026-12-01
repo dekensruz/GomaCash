@@ -2,7 +2,7 @@
 // Corps : { purpose: "deposit"|"loan_repayment", account_id?, loan_id?, amount, channel: "MOBILEMONEY"|"CARD",
 //           provider: "MPESA"|"AIRTEL"|"ORANGE"|"VISA"|"MASTERCARD", phone? }
 import { adminClient, env, handle, HttpError, json, normalizePhone, requireUser } from "../_shared/http.ts";
-import { initCard, initMobileMoney } from "../_shared/maishapay.ts";
+import { failureReason, initCard, initMobileMoney } from "../_shared/maishapay.ts";
 
 const MOBILE = ["MPESA", "AIRTEL", "ORANGE"];
 const CARDS = ["VISA", "MASTERCARD"];
@@ -60,18 +60,15 @@ Deno.serve(handle(async (req) => {
     ? await initCard({ reference: payment.reference, amount, currency, provider, callbackUrl, customer })
     : await initMobileMoney({ reference: payment.reference, amount, currency, provider, walletId: row.phone as string, callbackUrl, customer });
 
+  const reason = result.ok ? null : failureReason(result.raw, provider);
   const { data: updated } = await db.from("payments").update({
     status: result.ok ? (result.status === "success" ? "processing" : result.status) : "failed",
     provider_tx_id: result.providerTxId,
     payment_page: result.paymentPage,
     provider_response: result.raw,
+    failure_reason: reason,
   }).eq("id", payment.id).select().single();
 
-  if (!result.ok) {
-    // deno-lint-ignore no-explicit-any
-    const raw = result.raw as any;
-    const msg = raw?.message ?? raw?.data?.transactionDescription ?? raw?.error ?? "Le paiement a été refusé par MaishaPay";
-    return json({ payment: updated, error: String(msg) }, 402);
-  }
+  if (!result.ok) return json({ payment: updated, error: reason }, 402);
   return json({ payment: updated });
 }));

@@ -184,7 +184,7 @@ class Txn {
 class Payment {
   final String id, reference, purpose, currency, channel, provider, status;
   final double amount;
-  final String? paymentPage, phone;
+  final String? paymentPage, phone, failureReason;
   final DateTime createdAt;
 
   Payment.fromJson(Map<String, dynamic> j)
@@ -198,6 +198,7 @@ class Payment {
       amount = _d(j['amount']),
       paymentPage = j['payment_page'],
       phone = j['phone'],
+      failureReason = j['failure_reason'],
       createdAt = DateTime.parse(j['created_at']);
 
   bool get isFinal => !['pending', 'processing'].contains(status);

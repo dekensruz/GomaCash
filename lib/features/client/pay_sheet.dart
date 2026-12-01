@@ -84,10 +84,21 @@ class _PaySheetState extends State<_PaySheet> {
         await launchUrl(Uri.parse(p.paymentPage!), mode: LaunchMode.externalApplication);
       }
       _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 5), (_) => _check());
+      _polls = 0;
+      _timer = Timer.periodic(const Duration(seconds: 4), (_) => _check());
     } catch (e) {
       setState(() => _error = friendlyError(e));
     }
+  }
+
+  void _backToForm() {
+    _timer?.cancel();
+    setState(() {
+      _step = _Step.form;
+      _payment = null;
+      _polls = 0;
+      _error = null;
+    });
   }
 
   Future<void> _check() async {
@@ -102,7 +113,7 @@ class _PaySheetState extends State<_PaySheet> {
         setState(() => _step = _Step.done);
       }
     } catch (_) {}
-    if (_polls > 60) _timer?.cancel();
+    if (_polls > 150) _timer?.cancel(); // ~10 min, ensuite le serveur expire le paiement
   }
 
   @override
@@ -230,6 +241,15 @@ class _PaySheetState extends State<_PaySheet> {
                 ),
               ),
             ],
+            if (_channel == 'MOBILEMONEY') ...[
+              const SizedBox(height: 12),
+              const _Hint(
+                icon: Icons.account_balance_wallet_outlined,
+                text:
+                    "Vérifiez que votre solde couvre le montant et les frais de l'opérateur : "
+                    "sans solde suffisant, aucune demande de confirmation n'est envoyée sur votre téléphone.",
+              ),
+            ],
             const SizedBox(height: 20),
             BusyButton(label: 'Continuer', icon: Icons.lock_rounded, onPressed: _pay),
             const SizedBox(height: 12),
@@ -285,6 +305,7 @@ class _PaySheetState extends State<_PaySheet> {
             ),
             const SizedBox(height: 8),
           ],
+          if (!card && _polls >= 6) ...[_NoPromptHelp(provider: _provider, onRetry: _backToForm), const SizedBox(height: 16)],
           BusyButton(label: 'J\'ai validé, vérifier', outlined: true, onPressed: _check),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer (le paiement continue)')),
         ],
@@ -323,14 +344,32 @@ class _PaySheetState extends State<_PaySheet> {
               style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -1),
             ),
           const SizedBox(height: 6),
-          Text(
-            ok
-                ? (_isDeposit ? 'crédités sur votre épargne.' : 'imputés sur votre crédit.')
-                : 'Aucun montant n\'a été prélevé. Vous pouvez réessayer.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.body),
-          ),
-          const SizedBox(height: 26),
+          if (ok)
+            Text(
+              _isDeposit ? 'crédités sur votre épargne.' : 'imputés sur votre crédit.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.body),
+            )
+          else ...[
+            if (_payment!.failureReason != null) ...[
+              const SizedBox(height: 6),
+              _Hint(icon: Icons.info_outline_rounded, text: _payment!.failureReason!, danger: true),
+            ],
+            const SizedBox(height: 10),
+            const Text(
+              "Aucun montant n'a été prélevé.",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.body),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+              onPressed: _backToForm,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Réessayer'),
+            ),
+          ],
+          const SizedBox(height: 12),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             onPressed: () => Navigator.pop(context),
@@ -440,6 +479,105 @@ class _ProviderTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint({required this.icon, required this.text, this.danger = false});
+  final IconData icon;
+  final String text;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = danger ? AppColors.danger : AppColors.info;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: danger ? AppColors.dangerSoft : AppColors.infoSoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: c),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 13, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aide affichée quand aucune demande USSD n'apparaît. Cas typique : solde insuffisant,
+/// l'opérateur rejette alors la transaction sans rien envoyer au téléphone.
+class _NoPromptHelp extends StatelessWidget {
+  const _NoPromptHelp({required this.provider, required this.onRetry});
+  final String provider;
+  final VoidCallback onRetry;
+
+  static const _ussd = {'ORANGE': '*144#', 'MPESA': '*1222#', 'AIRTEL': '*501#'};
+
+  @override
+  Widget build(BuildContext context) {
+    final code = _ussd[provider];
+    Widget line(String t) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '•  ',
+            style: TextStyle(color: AppColors.warning, fontWeight: FontWeight.w800),
+          ),
+          Expanded(
+            child: Text(t, style: const TextStyle(color: AppColors.body, fontSize: 13, height: 1.35)),
+          ),
+        ],
+      ),
+    );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Aucune demande sur votre téléphone ?',
+            style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.warning),
+          ),
+          line("Solde insuffisant (montant + frais) : l'opérateur n'envoie alors aucune demande."),
+          line('Numéro incorrect, téléphone éteint ou sans réseau.'),
+          line('Une autre demande USSD est déjà ouverte sur le téléphone.'),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (code != null)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                  onPressed: () => launchUrl(Uri(scheme: 'tel', path: code)),
+                  icon: const Icon(Icons.dialpad_rounded, size: 18),
+                  label: Text('Voir mon solde ($code)'),
+                ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                onPressed: onRetry,
+                icon: const Icon(Icons.edit_rounded, size: 18),
+                label: const Text('Modifier / réessayer'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

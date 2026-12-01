@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
         const signed = await verifySignature(rawBody, req.headers.get("x-maishapay-signature"));
         if (signed) {
           const st = normalizeStatus(d.payment_status ?? d.transactionStatus ?? d.status);
-          if (st !== "pending" && st !== "processing") await settlePayment(db, payment.id, st, payload);
+          if (st !== "pending" && st !== "processing") await settlePayment(db, payment.id, st, payload, payment.provider);
         } else {
           await refreshPayment(db, payment);
         }
