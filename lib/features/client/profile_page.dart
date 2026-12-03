@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show UserAttributes;
 
 import '../../core/format.dart';
+import '../../core/modals.dart';
 import '../../core/notifications.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -60,7 +62,7 @@ class ProfilePage extends StatelessWidget {
                                 onTap: () => _changeAvatar(context),
                                 child: const Padding(
                                   padding: EdgeInsets.all(6),
-                                  child: Icon(Icons.photo_camera_rounded, size: 14, color: Colors.white),
+                                  child: Icon(LucideIcons.camera, size: 14, color: Colors.white),
                                 ),
                               ),
                             ),
@@ -92,17 +94,17 @@ class ProfilePage extends StatelessWidget {
                 ),
                 _group('Compte', [
                   _tile(
-                    Icons.badge_rounded,
+                    LucideIcons.idCard,
                     AppColors.primary,
                     'Mes informations',
                     'Nom, téléphone, adresse…',
                     onTap: () => context.push('/profile/edit'),
                   ),
-                  _tile(Icons.calendar_month_rounded, AppColors.info, 'Membre depuis', dateShort(p.createdAt)),
+                  _tile(LucideIcons.calendarDays, AppColors.info, 'Membre depuis', dateShort(p.createdAt)),
                 ]),
                 _group('Notifications', [
                   _switch(
-                    Icons.notifications_active_rounded,
+                    LucideIcons.bellRing,
                     AppColors.warning,
                     'Notifications push',
                     'Sur cet appareil',
@@ -117,7 +119,7 @@ class ProfilePage extends StatelessWidget {
                     (v) => runAction(context, () => _pref(p, 'notify_whatsapp', v)),
                   ),
                   _switch(
-                    Icons.mail_rounded,
+                    LucideIcons.mail,
                     AppColors.info,
                     'E-mail',
                     p.email ?? 'Aucune adresse',
@@ -126,7 +128,7 @@ class ProfilePage extends StatelessWidget {
                   ),
                   if (kIsWeb)
                     _tile(
-                      Icons.desktop_windows_rounded,
+                      LucideIcons.monitor,
                       AppColors.primary,
                       'Notifications du navigateur',
                       NotificationCenter.webPermissionGranted ? 'Activées' : 'Cliquez pour autoriser',
@@ -140,14 +142,14 @@ class ProfilePage extends StatelessWidget {
                 ]),
                 _group('Sécurité', [
                   _tile(
-                    Icons.lock_reset_rounded,
+                    LucideIcons.keyRound,
                     AppColors.success,
                     'Changer le mot de passe',
                     null,
                     onTap: () => _changePassword(context),
                   ),
                   _tile(
-                    Icons.logout_rounded,
+                    LucideIcons.logOut,
                     AppColors.danger,
                     'Se déconnecter',
                     null,
@@ -201,7 +203,7 @@ class ProfilePage extends StatelessWidget {
       style: TextStyle(fontWeight: FontWeight.w600, color: danger ? AppColors.danger : AppColors.text),
     ),
     subtitle: sub == null ? null : Text(sub, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-    trailing: onTap == null || danger ? null : const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+    trailing: onTap == null || danger ? null : const Icon(LucideIcons.chevronRight, color: AppColors.muted),
     onTap: onTap,
   );
 
@@ -224,23 +226,21 @@ class ProfilePage extends StatelessWidget {
 
   Future<void> _changePassword(BuildContext context) async {
     final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Nouveau mot de passe'),
-        content: TextField(
-          controller: ctrl,
-          obscureText: true,
-          decoration: const InputDecoration(labelText: 'Mot de passe'),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Enregistrer'),
+    final ok = await showAppModal<bool>(
+      context,
+      title: 'Nouveau mot de passe',
+      subtitle: '6 caractères minimum. Vous resterez connecté sur cet appareil.',
+      icon: LucideIcons.keyRound,
+      builder: (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: ctrl,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Mot de passe', prefixIcon: Icon(LucideIcons.lock)),
           ),
+          ModalActions(confirmLabel: 'Enregistrer', onConfirm: () => Navigator.pop(c, true)),
         ],
       ),
     );
@@ -255,7 +255,7 @@ class ProfilePage extends StatelessWidget {
 class _WhatsAppIcon extends StatelessWidget {
   const _WhatsAppIcon();
   @override
-  Widget build(BuildContext context) => const IconTile(Icons.chat_rounded, color: Color(0xFF25D366), size: 36);
+  Widget build(BuildContext context) => const IconTile(LucideIcons.messageCircle, color: Color(0xFF25D366), size: 36);
 }
 
 class EditProfilePage extends StatefulWidget {
@@ -288,7 +288,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   children: [
                     TextFormField(
                       controller: _name,
-                      decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline_rounded)),
+                      decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(LucideIcons.user)),
                       validator: requiredField,
                     ),
                     const SizedBox(height: 12),
@@ -297,7 +297,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
                         labelText: 'Téléphone WhatsApp',
-                        prefixIcon: Icon(Icons.phone_iphone_rounded),
+                        prefixIcon: Icon(LucideIcons.smartphone),
                       ),
                       validator: requiredField,
                     ),
@@ -306,7 +306,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       controller: _address,
                       decoration: const InputDecoration(
                         labelText: 'Adresse (quartier, avenue)',
-                        prefixIcon: Icon(Icons.place_outlined),
+                        prefixIcon: Icon(LucideIcons.mapPin),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -314,16 +314,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       controller: _occupation,
                       decoration: const InputDecoration(
                         labelText: 'Profession / activité',
-                        prefixIcon: Icon(Icons.work_outline_rounded),
+                        prefixIcon: Icon(LucideIcons.briefcase),
                       ),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _idNumber,
-                      decoration: const InputDecoration(
-                        labelText: 'N° pièce d\'identité',
-                        prefixIcon: Icon(Icons.badge_outlined),
-                      ),
+                      decoration: const InputDecoration(labelText: 'N° pièce d\'identité', prefixIcon: Icon(LucideIcons.idCard)),
                     ),
                   ],
                 ),

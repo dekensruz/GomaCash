@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/export/exporter.dart';
 import '../../core/format.dart';
+import '../../core/modals.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -34,7 +36,7 @@ class _SavingsPageState extends State<SavingsPage> {
         builder: (context, accounts, reload) {
           if (accounts.isEmpty) {
             return const EmptyState(
-              icon: Icons.account_balance_wallet_outlined,
+              icon: LucideIcons.wallet,
               title: 'Aucun compte',
               message: 'Vos comptes seront ouverts après validation.',
             );
@@ -70,7 +72,7 @@ class _SavingsPageState extends State<SavingsPage> {
                         Expanded(
                           child: FilledButton.icon(
                             onPressed: () => showPaySheet(context, account: acc),
-                            icon: const Icon(Icons.add_rounded),
+                            icon: const Icon(LucideIcons.plus),
                             label: const Text('Déposer'),
                           ),
                         ),
@@ -78,7 +80,7 @@ class _SavingsPageState extends State<SavingsPage> {
                         Expanded(
                           child: OutlinedButton.icon(
                             onPressed: () => exportStatement(context, acc),
-                            icon: const Icon(Icons.download_rounded, size: 20),
+                            icon: const Icon(LucideIcons.download, size: 20),
                             label: const Text('Relevé'),
                           ),
                         ),
@@ -90,7 +92,7 @@ class _SavingsPageState extends State<SavingsPage> {
                       decoration: BoxDecoration(color: AppColors.infoSoft, borderRadius: BorderRadius.circular(12)),
                       child: const Row(
                         children: [
-                          Icon(Icons.storefront_rounded, size: 18, color: AppColors.info),
+                          Icon(LucideIcons.store, size: 18, color: AppColors.info),
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -104,7 +106,7 @@ class _SavingsPageState extends State<SavingsPage> {
                     const SectionTitle('Historique'),
                     if (txns.isEmpty)
                       const AppCard(
-                        child: EmptyState(icon: Icons.receipt_long_outlined, title: 'Aucune opération'),
+                        child: EmptyState(icon: LucideIcons.receiptText, title: 'Aucune opération'),
                       )
                     else
                       ..._grouped(context, txns),
@@ -179,13 +181,13 @@ class AccountCard extends StatelessWidget {
         gradient: usd
             ? AppColors.heroGradient
             : const LinearGradient(
-                colors: [Color(0xFF064E3B), Color(0xFF0E9F6E)],
+                colors: [Color(0xFF0C4A6E), Color(0xFF0EA5E9)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
         boxShadow: [
           BoxShadow(
-            color: (usd ? AppColors.navy : const Color(0xFF064E3B)).withValues(alpha: 0.25),
+            color: (usd ? AppColors.navy : const Color(0xFF0C4A6E)).withValues(alpha: 0.25),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -201,7 +203,7 @@ class AccountCard extends StatelessWidget {
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
               ),
               const Spacer(),
-              Icon(Icons.contactless_rounded, color: Colors.white.withValues(alpha: 0.7)),
+              Icon(LucideIcons.nfc, color: Colors.white.withValues(alpha: 0.7)),
             ],
           ),
           const Spacer(),
@@ -230,47 +232,42 @@ class AccountCard extends StatelessWidget {
 }
 
 void showTxnDetails(BuildContext context, Txn t) {
-  showModalBottomSheet(
-    context: context,
-    builder: (c) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(child: IconTile(txIcon(t.type), color: txColor(t.type), size: 56)),
-            const SizedBox(height: 14),
-            Text(
-              '${t.isCredit ? '+' : '−'}${money(t.amount, t.currency)}',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1,
-                color: t.isCredit ? AppColors.success : AppColors.text,
-              ),
+  showAppSheet(
+    context,
+    builder: (c) => Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(child: IconTile(txIcon(t.type), color: txColor(t.type), size: 60)),
+          const SizedBox(height: 16),
+          Text(
+            '${t.isCredit ? '+' : '−'}${money(t.amount, t.currency)}',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1.2,
+              color: t.isCredit ? AppColors.success : AppColors.text,
             ),
-            Text(
-              txTypeLabels[t.type]!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.muted),
+          ),
+          const SizedBox(height: 4),
+          Center(child: StatusChip(txTypeLabels[t.type]!, color: txColor(t.type))),
+          const SizedBox(height: 22),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              children: [
+                InfoRow('Référence', t.reference),
+                InfoRow('Date', dateTime(t.createdAt)),
+                InfoRow('Moyen', methodLabels[t.method]!),
+                if (t.description != null) InfoRow('Libellé', t.description!),
+                if (t.balanceAfter != null) InfoRow('Solde après', money(t.balanceAfter, t.currency), bold: true),
+              ],
             ),
-            const SizedBox(height: 20),
-            AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Column(
-                children: [
-                  InfoRow('Référence', t.reference),
-                  InfoRow('Date', dateTime(t.createdAt)),
-                  InfoRow('Moyen', methodLabels[t.method]!),
-                  if (t.description != null) InfoRow('Libellé', t.description!),
-                  if (t.balanceAfter != null) InfoRow('Solde après', money(t.balanceAfter, t.currency), bold: true),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );
@@ -287,29 +284,7 @@ Future<void> exportStatement(BuildContext context, SavingsAccount acc, {String? 
     helpText: 'Période du relevé',
   );
   if (range == null || !context.mounted) return;
-  final format = await showModalBottomSheet<String>(
-    context: context,
-    builder: (c) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const IconTile(Icons.picture_as_pdf_rounded, color: AppColors.danger),
-            title: const Text('PDF', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Relevé prêt à imprimer ou partager'),
-            onTap: () => Navigator.pop(c, 'pdf'),
-          ),
-          ListTile(
-            leading: const IconTile(Icons.table_chart_rounded, color: AppColors.success),
-            title: const Text('Excel (CSV)', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Pour vos calculs'),
-            onTap: () => Navigator.pop(c, 'csv'),
-          ),
-          const SizedBox(height: 12),
-        ],
-      ),
-    ),
-  );
+  final format = await chooseExportFormat(context, subtitle: 'Du ${dateShort(range.start)} au ${dateShort(range.end)}');
   if (format == null || !context.mounted) return;
 
   await runAction(context, () async {
@@ -367,4 +342,32 @@ Future<void> exportStatement(BuildContext context, SavingsAccount acc, {String? 
       );
     }
   }, success: 'Relevé exporté');
+}
+
+/// Choix du format d'export (PDF / Excel).
+Future<String?> chooseExportFormat(BuildContext context, {String? subtitle}) {
+  return showAppModal<String>(
+    context,
+    title: 'Exporter',
+    subtitle: subtitle,
+    icon: LucideIcons.download,
+    builder: (c) => Column(
+      children: [
+        ModalOption(
+          icon: LucideIcons.fileText,
+          color: AppColors.danger,
+          title: 'PDF',
+          subtitle: 'Prêt à imprimer ou à partager',
+          onTap: () => Navigator.pop(c, 'pdf'),
+        ),
+        ModalOption(
+          icon: LucideIcons.sheet,
+          color: AppColors.success,
+          title: 'Excel (CSV)',
+          subtitle: 'Pour vos calculs et tableaux',
+          onTap: () => Navigator.pop(c, 'csv'),
+        ),
+      ],
+    ),
+  );
 }

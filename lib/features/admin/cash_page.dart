@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/export/exporter.dart';
 import '../../core/format.dart';
+import '../../core/modals.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -32,7 +34,7 @@ class CashPage extends StatelessWidget {
               ),
               if (sessions.isEmpty)
                 const AppCard(
-                  child: EmptyState(icon: Icons.history_rounded, title: 'Aucune session de caisse'),
+                  child: EmptyState(icon: LucideIcons.history, title: 'Aucune session de caisse'),
                 )
               else
                 AppCard(
@@ -73,7 +75,7 @@ class _OpenCashState extends State<_OpenCash> {
           children: [
             Row(
               children: [
-                const IconTile(Icons.lock_rounded, color: AppColors.muted, size: 48),
+                const IconTile(LucideIcons.lock, color: AppColors.muted, size: 48),
                 const SizedBox(width: 14),
                 const Expanded(
                   child: Column(
@@ -115,7 +117,7 @@ class _OpenCashState extends State<_OpenCash> {
                   width: 200,
                   child: BusyButton(
                     label: 'Ouvrir la caisse',
-                    icon: Icons.lock_open_rounded,
+                    icon: LucideIcons.lockOpen,
                     onPressed: () async {
                       if (!_form.currentState!.validate()) return;
                       await runAction(
@@ -198,7 +200,7 @@ class _OpenSession extends StatelessWidget {
                       minimumSize: const Size(0, 44),
                     ),
                     onPressed: () => _close(context),
-                    icon: const Icon(Icons.lock_rounded, size: 18),
+                    icon: const Icon(LucideIcons.lock, size: 18),
                     label: const Text('Clôturer la caisse'),
                   ),
                   OutlinedButton.icon(
@@ -209,7 +211,7 @@ class _OpenSession extends StatelessWidget {
                       minimumSize: const Size(0, 44),
                     ),
                     onPressed: () => exportCashSheet(context, summary),
-                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                    icon: const Icon(LucideIcons.fileText, size: 18),
                     label: const Text('Fiche de caisse'),
                   ),
                 ],
@@ -230,7 +232,7 @@ class _OpenSession extends StatelessWidget {
           builder: (context, txns, _) => txns.isEmpty
               ? const AppCard(
                   child: EmptyState(
-                    icon: Icons.point_of_sale_rounded,
+                    icon: LucideIcons.calculator,
                     title: 'Aucune opération',
                     message: 'Les dépôts, retraits et remboursements en espèces apparaîtront ici.',
                   ),
@@ -264,66 +266,68 @@ class _OpenSession extends StatelessWidget {
     final usd = TextEditingController(text: expectedUsd.toStringAsFixed(2));
     final cdf = TextEditingController(text: expectedCdf.toStringAsFixed(0));
     final note = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
+    final ok = await showAppModal<bool>(
+      context,
+      title: 'Clôturer la caisse',
+      subtitle: 'Saisissez les montants réellement comptés. Tout écart est signalé aux administrateurs.',
+      icon: LucideIcons.lock,
       builder: (c) => StatefulBuilder(
         builder: (c, setState) {
           final dUsd = parseAmount(usd.text) - expectedUsd;
           final dCdf = parseAmount(cdf.text) - expectedCdf;
-          Widget diff(double d, String cur) => Text(
-            d == 0 ? 'Aucun écart' : 'Écart : ${d > 0 ? '+' : ''}${money(d, cur)}',
-            style: TextStyle(color: d == 0 ? AppColors.success : AppColors.danger, fontWeight: FontWeight.w700, fontSize: 12.5),
-          );
-          return AlertDialog(
-            title: const Text('Clôturer la caisse'),
-            content: SizedBox(
-              width: 420,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('Saisissez les montants réellement comptés.', style: TextStyle(color: AppColors.muted)),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: usd,
-                    onChanged: (_) => setState(() {}),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: 'USD compté', helperText: 'Attendu : ${money(expectedUsd, 'USD')}'),
+          Widget diff(double d, String cur) => Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Row(
+              children: [
+                Icon(
+                  d == 0 ? LucideIcons.circleCheck : LucideIcons.triangleAlert,
+                  size: 15,
+                  color: d == 0 ? AppColors.success : AppColors.danger,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  d == 0 ? 'Aucun écart' : 'Écart : ${d > 0 ? '+' : ''}${money(d, cur)}',
+                  style: TextStyle(
+                    color: d == 0 ? AppColors.success : AppColors.danger,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
                   ),
-                  const SizedBox(height: 4),
-                  diff(dUsd, 'USD'),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: cdf,
-                    onChanged: (_) => setState(() {}),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: 'CDF compté', helperText: 'Attendu : ${money(expectedCdf, 'CDF')}'),
-                  ),
-                  const SizedBox(height: 4),
-                  diff(dCdf, 'CDF'),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: note,
-                    decoration: const InputDecoration(labelText: 'Observation (facultatif)'),
-                  ),
-                  if (dUsd != 0 || dCdf != 0) ...[
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Les administrateurs seront alertés de l\'écart.',
-                      style: TextStyle(color: AppColors.warning, fontSize: 12.5),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
-            actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                onPressed: () => Navigator.pop(c, true),
-                child: const Text('Clôturer'),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: usd,
+                onChanged: (_) => setState(() {}),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'USD compté',
+                  helperText: 'Attendu : ${money(expectedUsd, 'USD')}',
+                  suffixText: '\$',
+                ),
               ),
+              diff(dUsd, 'USD'),
+              const SizedBox(height: 14),
+              TextField(
+                controller: cdf,
+                onChanged: (_) => setState(() {}),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'CDF compté',
+                  helperText: 'Attendu : ${money(expectedCdf, 'CDF')}',
+                  suffixText: 'FC',
+                ),
+              ),
+              diff(dCdf, 'CDF'),
+              const SizedBox(height: 14),
+              TextField(
+                controller: note,
+                decoration: const InputDecoration(labelText: 'Observation (facultatif)'),
+              ),
+              ModalActions(confirmLabel: 'Clôturer', onConfirm: () => Navigator.pop(c, true)),
             ],
           );
         },
@@ -403,7 +407,7 @@ class _SessionRow extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
       leading: IconTile(
-        closed ? Icons.lock_rounded : Icons.lock_open_rounded,
+        closed ? LucideIcons.lock : LucideIcons.lockOpen,
         color: !closed ? AppColors.success : (gap ? AppColors.danger : AppColors.muted),
       ),
       title: Text(s['agent']?['full_name'] ?? '—', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -420,7 +424,7 @@ class _SessionRow extends StatelessWidget {
                 : const StatusChip('Équilibrée', color: AppColors.success),
           IconButton(
             tooltip: 'Fiche PDF',
-            icon: const Icon(Icons.picture_as_pdf_outlined, color: AppColors.muted),
+            icon: const Icon(LucideIcons.fileText, color: AppColors.muted),
             onPressed: () => runAction(context, () async {
               final summary = await Api.cashSummary(s['id']);
               if (summary != null && context.mounted) await exportCashSheet(context, summary);

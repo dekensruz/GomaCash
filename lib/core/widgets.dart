@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart' hide ShimmerEffect;
+import 'package:skeletonizer/skeletonizer.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/api.dart';
 import 'format.dart';
+import 'modals.dart';
 import 'theme.dart';
 
 // =====================================================================
@@ -62,7 +66,7 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
     if (_loading && _data == null) return widget.loading ?? const LoadingView();
     if (_error != null && _data == null) {
       return EmptyState(
-        icon: Icons.wifi_off_rounded,
+        icon: LucideIcons.wifiOff,
         title: 'Impossible de charger',
         message: friendlyError(_error!),
         action: OutlinedButton(
@@ -74,19 +78,61 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
         ),
       );
     }
-    return widget.builder(context, _data as T, _reload);
+    return widget
+        .builder(context, _data as T, _reload)
+        .animate()
+        .fadeIn(duration: 280.ms, curve: Curves.easeOut)
+        .moveY(begin: 10, end: 0, duration: 320.ms, curve: Curves.easeOutCubic);
   }
 }
 
+/// Chargement « squelette » animé (au lieu d'un simple indicateur circulaire).
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key});
+
   @override
-  Widget build(BuildContext context) => const Center(
-    child: Padding(
-      padding: EdgeInsets.all(40),
-      child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.6)),
-    ),
-  );
+  Widget build(BuildContext context) {
+    Widget row() => const Padding(
+      padding: EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Bone.square(size: 42, borderRadius: BorderRadius.all(Radius.circular(12))),
+          SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Bone.text(words: 3), SizedBox(height: 6), Bone.text(words: 2, fontSize: 12)],
+            ),
+          ),
+          Bone.text(words: 1),
+        ],
+      ),
+    );
+    return Skeletonizer(
+      effect: const ShimmerEffect(baseColor: Color(0xFFE8EEF7), highlightColor: Color(0xFFF6F9FE)),
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              children: [
+                const Bone(height: 150, width: double.infinity, borderRadius: BorderRadius.all(Radius.circular(24))),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(18)),
+                  child: Column(children: [row(), row(), row(), row()]),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // =====================================================================
@@ -105,15 +151,15 @@ class AppCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: color ?? AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
         boxShadow: cardShadow,
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           child: Padding(padding: padding, child: child),
         ),
       ),
@@ -156,7 +202,7 @@ class EmptyState extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [AppColors.primarySoft, Color(0xFFF5F3FF)]),
+                gradient: const LinearGradient(colors: [AppColors.primarySoft, Color(0xFFF2F7FF)]),
                 borderRadius: BorderRadius.circular(22),
               ),
               child: Icon(icon, color: AppColors.primary, size: 32),
@@ -363,9 +409,7 @@ class ProviderLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.28),
         border: Border.all(color: AppColors.border),
       ),
-      child: a == null
-          ? Icon(Icons.account_balance_wallet_outlined, size: size * 0.5, color: AppColors.muted)
-          : Image.asset(a, fit: BoxFit.contain),
+      child: a == null ? Icon(LucideIcons.wallet, size: size * 0.5, color: AppColors.muted) : Image.asset(a, fit: BoxFit.contain),
     );
   }
 }
@@ -375,12 +419,12 @@ class ProviderLogo extends StatelessWidget {
 // =====================================================================
 
 IconData txIcon(String type) => switch (type) {
-  'deposit' => Icons.south_west_rounded,
-  'withdrawal' => Icons.north_east_rounded,
-  'loan_disbursement' => Icons.account_balance_rounded,
-  'loan_repayment' => Icons.task_alt_rounded,
-  'fee' => Icons.receipt_rounded,
-  _ => Icons.swap_horiz_rounded,
+  'deposit' => LucideIcons.arrowDownLeft,
+  'withdrawal' => LucideIcons.arrowUpRight,
+  'loan_disbursement' => LucideIcons.landmark,
+  'loan_repayment' => LucideIcons.circleCheckBig,
+  'fee' => LucideIcons.receipt,
+  _ => LucideIcons.arrowLeftRight,
 };
 
 Color txColor(String type) => switch (type) {
@@ -570,8 +614,8 @@ class PillTabs<T> extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Material(
-                color: v == selected ? AppColors.navy : AppColors.surface,
-                shape: StadiumBorder(side: BorderSide(color: v == selected ? AppColors.navy : AppColors.border)),
+                color: v == selected ? AppColors.primary : AppColors.surface,
+                shape: StadiumBorder(side: BorderSide(color: v == selected ? AppColors.primary : AppColors.border)),
                 child: InkWell(
                   customBorder: const StadiumBorder(),
                   onTap: () => onChanged(v),
@@ -608,23 +652,8 @@ class PillTabs<T> extends StatelessWidget {
 // Actions et formulaires
 // =====================================================================
 
-void showMessage(BuildContext context, String message, {bool error = false}) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Row(
-        children: [
-          Icon(
-            error ? Icons.error_outline_rounded : Icons.check_circle_rounded,
-            color: error ? const Color(0xFFFF8FA3) : const Color(0xFF6EE7B7),
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(child: Text(message)),
-        ],
-      ),
-    ),
-  );
-}
+void showMessage(BuildContext context, String message, {bool error = false}) =>
+    showToast(message, error: error, context: context);
 
 Future<bool> runAction(BuildContext context, Future<void> Function() action, {String? success}) async {
   try {
@@ -638,24 +667,13 @@ Future<bool> runAction(BuildContext context, Future<void> Function() action, {St
 }
 
 Future<bool> confirm(BuildContext context, String title, String message, {String ok = 'Confirmer', bool danger = false}) async {
-  final r = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(title),
-      content: Text(message, style: const TextStyle(color: AppColors.body, height: 1.45)),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            backgroundColor: danger ? AppColors.danger : AppColors.primary,
-          ),
-          onPressed: () => Navigator.pop(c, true),
-          child: Text(ok),
-        ),
-      ],
-    ),
+  final r = await showAppModal<bool>(
+    context,
+    title: title,
+    subtitle: message,
+    icon: danger ? LucideIcons.triangleAlert : LucideIcons.circleHelp,
+    iconColor: danger ? AppColors.danger : AppColors.primary,
+    builder: (c) => ModalActions(confirmLabel: ok, danger: danger, onConfirm: () => Navigator.pop(c, true)),
   );
   return r ?? false;
 }
@@ -741,7 +759,7 @@ String? optionalAmountField(String? v) {
 
 double parseAmount(String v) => double.tryParse(v.replaceAll(' ', '').replaceAll(',', '.')) ?? 0;
 
-/// Dialogue de saisie d'un montant (dépôt, retrait, remboursement…).
+/// Saisie d'un montant (dépôt, retrait, remboursement…) dans une modale moderne.
 Future<({double amount, String? note})?> askAmount(
   BuildContext context, {
   required String title,
@@ -751,61 +769,64 @@ Future<({double amount, String? note})?> askAmount(
   double? max,
   bool withNote = false,
   String confirmLabel = 'Valider',
+  IconData icon = LucideIcons.banknote,
 }) async {
   final amount = TextEditingController(text: initial == null ? '' : initial.toStringAsFixed(currency == 'CDF' ? 0 : 2));
   final note = TextEditingController();
   final form = GlobalKey<FormState>();
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(title),
-      content: SizedBox(
-        width: 380,
-        child: Form(
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (subtitle != null) ...[
-                Text(subtitle, style: const TextStyle(color: AppColors.muted)),
-                const SizedBox(height: 16),
-              ],
-              TextFormField(
-                controller: amount,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                decoration: InputDecoration(labelText: 'Montant', suffixText: currency == 'USD' ? 'USD' : 'FC'),
-                validator: (v) {
-                  final e = amountField(v);
-                  if (e != null) return e;
-                  if (max != null && parseAmount(v!) > max + 0.009) return 'Maximum : ${money(max, currency)}';
-                  return null;
-                },
+  final ok = await showAppModal<bool>(
+    context,
+    title: title,
+    subtitle: subtitle,
+    icon: icon,
+    builder: (c) => Form(
+      key: form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(18)),
+            child: TextFormField(
+              controller: amount,
+              autofocus: true,
+              textAlign: TextAlign.center,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1),
+              decoration: InputDecoration(
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                hintText: '0',
+                suffixText: currency == 'USD' ? '\$' : 'FC',
+                suffixStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.muted),
               ),
-              if (withNote) ...[
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: note,
-                  decoration: const InputDecoration(labelText: 'Libellé (facultatif)'),
-                ),
-              ],
-            ],
+              validator: (v) {
+                final e = amountField(v);
+                if (e != null) return e;
+                if (max != null && parseAmount(v!) > max + 0.009) return 'Maximum : ${money(max, currency)}';
+                return null;
+              },
+            ),
           ),
-        ),
+          if (withNote) ...[
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: note,
+              decoration: const InputDecoration(labelText: 'Libellé (facultatif)', prefixIcon: Icon(LucideIcons.penLine)),
+            ),
+          ],
+          ModalActions(
+            confirmLabel: confirmLabel,
+            onConfirm: () {
+              if (form.currentState!.validate()) Navigator.pop(c, true);
+            },
+          ),
+        ],
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-          onPressed: () {
-            if (form.currentState!.validate()) Navigator.pop(c, true);
-          },
-          child: Text(confirmLabel),
-        ),
-      ],
     ),
   );
   if (ok != true) return null;

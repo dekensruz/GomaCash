@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/notifications.dart';
@@ -18,27 +19,21 @@ class _Item {
 }
 
 final _items = [
-  _Item('/admin', 'Tableau de bord', Icons.space_dashboard_outlined, Icons.space_dashboard_rounded),
-  _Item('/admin/cash', 'Caisse', Icons.point_of_sale_outlined, Icons.point_of_sale_rounded),
-  _Item(
-    '/admin/members',
-    'Membres',
-    Icons.people_outline_rounded,
-    Icons.people_rounded,
-    badge: (nc) => nc.count('pending_members'),
-  ),
+  _Item('/admin', 'Tableau de bord', LucideIcons.layoutDashboard, LucideIcons.layoutDashboard),
+  _Item('/admin/cash', 'Caisse', LucideIcons.calculator, LucideIcons.calculator),
+  _Item('/admin/members', 'Membres', LucideIcons.users, LucideIcons.users, badge: (nc) => nc.count('pending_members')),
   _Item(
     '/admin/loans',
     'Crédits',
-    Icons.request_quote_outlined,
-    Icons.request_quote_rounded,
+    LucideIcons.handCoins,
+    LucideIcons.handCoins,
     badge: (nc) => nc.count('pending_loans') + nc.count('approved_loans'),
   ),
-  _Item('/admin/transactions', 'Opérations', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
-  _Item('/admin/stats', 'Statistiques & rapports', Icons.insights_outlined, Icons.insights_rounded),
-  _Item('/admin/products', 'Produits de crédit', Icons.inventory_2_outlined, Icons.inventory_2_rounded, adminOnly: true),
-  _Item('/admin/broadcast', 'Annonces', Icons.campaign_outlined, Icons.campaign_rounded),
-  _Item('/admin/profile', 'Mon profil', Icons.person_outline_rounded, Icons.person_rounded),
+  _Item('/admin/transactions', 'Opérations', LucideIcons.receiptText, LucideIcons.receiptText),
+  _Item('/admin/stats', 'Statistiques & rapports', LucideIcons.chartLine, LucideIcons.chartLine),
+  _Item('/admin/products', 'Produits de crédit', LucideIcons.package, LucideIcons.package, adminOnly: true),
+  _Item('/admin/broadcast', 'Annonces', LucideIcons.megaphone, LucideIcons.megaphone),
+  _Item('/admin/profile', 'Mon profil', LucideIcons.user, LucideIcons.user),
 ];
 
 class AdminShell extends StatelessWidget {
@@ -97,7 +92,7 @@ class AdminShell extends StatelessWidget {
               final total = _items.fold<int>(0, (s, i) => s + (i.badge?.call(nc) ?? 0));
               return IconButton(
                 onPressed: () => Scaffold.of(c).openDrawer(),
-                icon: CountBadge(count: total, child: const Icon(Icons.menu_rounded)),
+                icon: CountBadge(count: total, child: const Icon(LucideIcons.menu)),
               );
             },
           ),
@@ -215,7 +210,7 @@ class _Sidebar extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: 'Se déconnecter',
-                        icon: const Icon(Icons.logout_rounded, size: 20, color: AppColors.muted),
+                        icon: const Icon(LucideIcons.logOut, size: 20, color: AppColors.muted),
                         onPressed: () => AppSession.instance.signOut(),
                       ),
                     ],

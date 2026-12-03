@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/export/exporter.dart';
@@ -209,10 +210,10 @@ class _StatsPageState extends State<StatsPage> {
                         selected: {_currency},
                         onSelectionChanged: (v) => setState(() => _currency = v.first),
                       ),
-                      HeaderButton(label: 'Journal Excel', icon: Icons.table_chart_outlined, onPressed: _exportJournal),
+                      HeaderButton(label: 'Journal Excel', icon: LucideIcons.sheet, onPressed: _exportJournal),
                       HeaderButton(
                         label: 'Rapport PDF',
-                        icon: Icons.picture_as_pdf_rounded,
+                        icon: LucideIcons.fileText,
                         primary: true,
                         onPressed: () => _exportPdf(s),
                       ),
@@ -227,26 +228,26 @@ class _StatsPageState extends State<StatsPage> {
                   KpiCard(
                     label: 'Dépôts',
                     value: money(_n(t['deposits']), _currency),
-                    icon: Icons.south_west_rounded,
+                    icon: LucideIcons.arrowDownLeft,
                     color: AppColors.success,
                     sub: 'dont ${money(_n(t['mobile_money']), _currency)} en ligne',
                   ),
                   KpiCard(
                     label: 'Retraits',
                     value: money(_n(t['withdrawals']), _currency),
-                    icon: Icons.north_east_rounded,
+                    icon: LucideIcons.arrowUpRight,
                     color: AppColors.warning,
                   ),
                   KpiCard(
                     label: 'Décaissements',
                     value: money(_n(t['disbursed']), _currency),
-                    icon: Icons.account_balance_rounded,
+                    icon: LucideIcons.landmark,
                     sub: '${c['disbursed']} crédit(s)',
                   ),
                   KpiCard(
                     label: 'Remboursements',
                     value: money(_n(t['repaid']), _currency),
-                    icon: Icons.task_alt_rounded,
+                    icon: LucideIcons.circleCheckBig,
                     color: AppColors.info,
                     sub: 'Frais perçus : ${money(_n(t['fees']), _currency)}',
                   ),
@@ -259,7 +260,7 @@ class _StatsPageState extends State<StatsPage> {
                   KpiCard(
                     label: 'Taux de remboursement',
                     value: rate == null ? '—' : '$rate %',
-                    icon: Icons.speed_rounded,
+                    icon: LucideIcons.gauge,
                     color: rate == null
                         ? AppColors.muted
                         : (_n(rate) >= 95 ? AppColors.success : (_n(rate) >= 80 ? AppColors.warning : AppColors.danger)),
@@ -268,20 +269,20 @@ class _StatsPageState extends State<StatsPage> {
                   KpiCard(
                     label: 'Portefeuille à risque (PAR30)',
                     value: _par(pf),
-                    icon: Icons.shield_outlined,
+                    icon: LucideIcons.shieldAlert,
                     color: AppColors.danger,
                     sub: '${money(_n(pf['par30']), _currency)} sur ${money(_n(pf['outstanding']), _currency)}',
                   ),
                   KpiCard(
                     label: 'Nouveaux membres',
                     value: '${c['new_members']}',
-                    icon: Icons.person_add_alt_1_rounded,
+                    icon: LucideIcons.userPlus,
                     sub: '${c['members_total']} membres actifs',
                   ),
                   KpiCard(
                     label: 'Demandes de crédit',
                     value: '${c['loan_requests']}',
-                    icon: Icons.assignment_rounded,
+                    icon: LucideIcons.clipboardList,
                     color: AppColors.warning,
                     sub: '${c['approved']} approuvées · ${c['rejected']} refusées',
                   ),
@@ -339,7 +340,7 @@ class _FlowChart extends StatelessWidget {
       ('disbursed_$cur', 'Décaissements', AppColors.accent),
       ('withdrawals_$cur', 'Retraits', AppColors.warning),
     ];
-    if (series.isEmpty) return const EmptyState(icon: Icons.show_chart_rounded, title: 'Aucune donnée');
+    if (series.isEmpty) return const EmptyState(icon: LucideIcons.chartSpline, title: 'Aucune donnée');
     final fmt = DateFormat(unit == 'month' ? 'MMM yy' : 'd MMM', 'fr');
     final step = (series.length / 6).ceil().clamp(1, 1000);
     return Column(
@@ -444,7 +445,7 @@ class _StatusPie extends StatelessWidget {
           const Text('Crédits par statut', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           const SizedBox(height: 16),
           if (entries.isEmpty)
-            const EmptyState(icon: Icons.pie_chart_outline_rounded, title: 'Aucun crédit')
+            const EmptyState(icon: LucideIcons.chartPie, title: 'Aucun crédit')
           else
             Row(
               children: [

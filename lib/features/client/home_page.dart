@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/modals.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -91,7 +93,7 @@ class _HomePageState extends State<HomePage> {
                           if (d.txns.isEmpty)
                             const AppCard(
                               child: EmptyState(
-                                icon: Icons.receipt_long_rounded,
+                                icon: LucideIcons.receiptText,
                                 title: 'Aucune opération',
                                 message: 'Vos dépôts, retraits et remboursements apparaîtront ici.',
                               ),
@@ -220,7 +222,7 @@ class _Hero extends StatelessWidget {
                         InkWell(
                           onTap: onToggleHidden,
                           child: Icon(
-                            hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                            hidden ? LucideIcons.eyeOff : LucideIcons.eye,
                             color: Colors.white.withValues(alpha: 0.72),
                             size: 18,
                           ),
@@ -252,25 +254,21 @@ class _Hero extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _RoundAction(icon: Icons.add_rounded, label: 'Déposer', primary: true, onTap: () => _deposit(context)),
+                        _RoundAction(icon: LucideIcons.plus, label: 'Déposer', primary: true, onTap: () => _deposit(context)),
                         if (activeLoan != null)
                           _RoundAction(
-                            icon: Icons.task_alt_rounded,
+                            icon: LucideIcons.circleCheckBig,
                             label: 'Rembourser',
                             onTap: () => showPaySheet(context, loan: activeLoan, suggested: nextDue?.remaining),
                           )
                         else
                           _RoundAction(
-                            icon: Icons.request_quote_rounded,
+                            icon: LucideIcons.handCoins,
                             label: 'Emprunter',
                             onTap: () => context.push('/app/loans/new'),
                           ),
-                        _RoundAction(
-                          icon: Icons.calculate_rounded,
-                          label: 'Simuler',
-                          onTap: () => context.push('/app/loans/new'),
-                        ),
-                        _RoundAction(icon: Icons.receipt_long_rounded, label: 'Relevés', onTap: () => context.go('/app/savings')),
+                        _RoundAction(icon: LucideIcons.calculator, label: 'Simuler', onTap: () => context.push('/app/loans/new')),
+                        _RoundAction(icon: LucideIcons.receiptText, label: 'Relevés', onTap: () => context.go('/app/savings')),
                       ],
                     ),
                   ],
@@ -426,7 +424,7 @@ class _ActiveLoanCard extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    overdue ? Icons.warning_amber_rounded : Icons.event_rounded,
+                    overdue ? LucideIcons.triangleAlert : LucideIcons.calendarClock,
                     size: 20,
                     color: overdue ? AppColors.danger : AppColors.body,
                   ),
@@ -482,7 +480,7 @@ class _RequestCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const IconTile(Icons.hourglass_top_rounded, color: AppColors.warning),
+              const IconTile(LucideIcons.hourglass, color: AppColors.warning),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -565,7 +563,7 @@ class _PromoCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(14)),
-            child: const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+            child: const Icon(LucideIcons.arrowRight, color: Colors.white),
           ),
         ],
       ),
@@ -574,41 +572,22 @@ class _PromoCard extends StatelessWidget {
 }
 
 Future<SavingsAccount?> pickAccount(BuildContext context, List<SavingsAccount> accounts) {
-  return showModalBottomSheet<SavingsAccount>(
-    context: context,
-    builder: (c) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Choisir le compte', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-            const SizedBox(height: 12),
-            for (final a in accounts)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AppCard(
-                  padding: const EdgeInsets.all(14),
-                  onTap: () => Navigator.pop(c, a),
-                  child: Row(
-                    children: [
-                      IconTile(
-                        Icons.account_balance_wallet_rounded,
-                        color: a.currency == 'USD' ? AppColors.primary : AppColors.success,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text('Épargne ${a.currency}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                      Text(money(a.balance, a.currency), style: const TextStyle(fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+  return showAppModal<SavingsAccount>(
+    context,
+    title: 'Choisir le compte',
+    icon: LucideIcons.wallet,
+    builder: (c) => Column(
+      children: [
+        for (final a in accounts)
+          ModalOption(
+            icon: LucideIcons.wallet,
+            color: a.currency == 'USD' ? AppColors.primary : AppColors.info,
+            title: 'Épargne ${a.currency}',
+            subtitle: a.accountNumber,
+            trailing: Text(money(a.balance, a.currency), style: const TextStyle(fontWeight: FontWeight.w800)),
+            onTap: () => Navigator.pop(c, a),
+          ),
+      ],
     ),
   );
 }

@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -27,7 +28,7 @@ class LoansPage extends StatelessWidget {
             child: FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
               onPressed: () => context.push('/app/loans/new'),
-              icon: const Icon(Icons.add_rounded, size: 18),
+              icon: const Icon(LucideIcons.plus, size: 18),
               label: const Text('Demander'),
             ),
           ),
@@ -37,7 +38,7 @@ class LoansPage extends StatelessWidget {
         load: Api.myLoans,
         builder: (context, loans, reload) => loans.isEmpty
             ? EmptyState(
-                icon: Icons.request_quote_outlined,
+                icon: LucideIcons.handCoins,
                 title: 'Aucun crédit',
                 message: 'Financez votre activité avec un crédit adapté. Simulez vos mensualités avant de demander.',
                 action: FilledButton(onPressed: () => context.push('/app/loans/new'), child: const Text('Faire une demande')),
@@ -77,7 +78,7 @@ class LoanCard extends StatelessWidget {
               if (showMember)
                 Avatar(name: loan.memberName, url: loan.member?['avatar_url'], size: 40)
               else
-                IconTile(Icons.request_quote_rounded, color: StatusChip.loanColor(loan.status)),
+                IconTile(LucideIcons.handCoins, color: StatusChip.loanColor(loan.status)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -196,7 +197,7 @@ class _LoanRequestPageState extends State<LoanRequestPage> {
       body: AsyncView<List<LoanProduct>>(
         load: Api.products,
         builder: (context, products, _) {
-          if (products.isEmpty) return const EmptyState(icon: Icons.inventory_2_outlined, title: 'Aucun produit disponible');
+          if (products.isEmpty) return const EmptyState(icon: LucideIcons.package, title: 'Aucun produit disponible');
           if (_product == null) WidgetsBinding.instance.addPostFrameCallback((_) => _selectProduct(products.first));
           final p = _product;
           return Constrained(
@@ -273,20 +274,17 @@ class _LoanRequestPageState extends State<LoanRequestPage> {
                           padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
                           child: Row(
                             children: [
-                              const Icon(Icons.description_rounded, color: AppColors.primary),
+                              const Icon(LucideIcons.fileText, color: AppColors.primary),
                               const SizedBox(width: 10),
                               Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                              IconButton(
-                                icon: const Icon(Icons.close_rounded),
-                                onPressed: () => setState(() => _files.remove(f)),
-                              ),
+                              IconButton(icon: const Icon(LucideIcons.x), onPressed: () => setState(() => _files.remove(f))),
                             ],
                           ),
                         ),
                       ),
                     _DropZone(onTap: _pickFiles),
                     const SizedBox(height: 28),
-                    BusyButton(label: 'Envoyer ma demande', icon: Icons.send_rounded, onPressed: _submit),
+                    BusyButton(label: 'Envoyer ma demande', icon: LucideIcons.send, onPressed: _submit),
                   ],
                 ],
               ),
@@ -316,7 +314,7 @@ class _DropZone extends StatelessWidget {
         ),
         child: const Column(
           children: [
-            Icon(Icons.cloud_upload_rounded, color: AppColors.primary, size: 30),
+            Icon(LucideIcons.cloudUpload, color: AppColors.primary, size: 30),
             SizedBox(height: 6),
             Text(
               'Ajouter des documents',
@@ -478,7 +476,7 @@ class _Simulator extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.muted),
+                  const Icon(LucideIcons.info, size: 16, color: AppColors.muted),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -546,7 +544,7 @@ class LoanDetailPage extends StatelessWidget {
                     const SizedBox(height: 14),
                     FilledButton.icon(
                       onPressed: () => showPaySheet(context, loan: l, suggested: next?.remaining),
-                      icon: const Icon(Icons.bolt_rounded),
+                      icon: const Icon(LucideIcons.zap),
                       label: Text(next != null ? 'Payer ${money(next.remaining, l.currency)}' : 'Rembourser'),
                     ),
                     const SizedBox(height: 10),
@@ -565,7 +563,7 @@ class LoanDetailPage extends StatelessWidget {
                           await runAction(context, () => Api.repayFromSavings(l.id, r.amount), success: 'Remboursement effectué');
                         }
                       },
-                      icon: const Icon(Icons.account_balance_wallet_outlined),
+                      icon: const Icon(LucideIcons.wallet),
                       label: const Text('Payer depuis mon épargne'),
                     ),
                   ],
@@ -599,7 +597,11 @@ class LoanDetailPage extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.forum_rounded, color: l.status == 'rejected' ? AppColors.danger : AppColors.info, size: 20),
+                          Icon(
+                            LucideIcons.messagesSquare,
+                            color: l.status == 'rejected' ? AppColors.danger : AppColors.info,
+                            size: 20,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text('Note du comité : ${l.reviewNote}', style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -755,7 +757,7 @@ class InstallmentsTable extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                     child: i.status == 'paid'
-                        ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+                        ? const Icon(LucideIcons.check, size: 17, color: Colors.white)
                         : Text(
                             '${i.number}',
                             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: StatusChip.generic(i.status)),
@@ -852,7 +854,7 @@ class DocumentsSection extends StatelessWidget {
               }),
               child: Row(
                 children: [
-                  const IconTile(Icons.description_rounded, size: 36),
+                  const IconTile(LucideIcons.fileText, size: 36),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -862,7 +864,7 @@ class DocumentsSection extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
-                  const Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.muted),
+                  const Icon(LucideIcons.externalLink, size: 18, color: AppColors.muted),
                 ],
               ),
             ),
@@ -876,7 +878,7 @@ class DocumentsSection extends StatelessWidget {
               if (!context.mounted) return;
               await runAction(context, () => Api.addLoanDocument(loan.id, bytes, f.name), success: 'Document ajouté');
             },
-            icon: const Icon(Icons.attach_file_rounded),
+            icon: const Icon(LucideIcons.paperclip),
             label: const Text('Ajouter un document'),
           ),
       ],

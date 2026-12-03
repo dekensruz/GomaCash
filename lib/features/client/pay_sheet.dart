@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/format.dart';
+import '../../core/modals.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -20,10 +22,8 @@ const _cards = [('VISA', 'Visa', 'Carte bancaire'), ('MASTERCARD', 'Mastercard',
 
 /// Feuille de paiement MaishaPay : dépôt ([account]) ou remboursement ([loan]).
 Future<void> showPaySheet(BuildContext context, {SavingsAccount? account, Loan? loan, double? suggested}) {
-  return showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
+  return showAppSheet(
+    context,
     builder: (_) => _PaySheet(account: account, loan: loan, suggested: suggested),
   );
 }
@@ -218,7 +218,7 @@ class _PaySheetState extends State<_PaySheet> {
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Numéro Mobile Money', prefixIcon: Icon(Icons.phone_iphone_rounded)),
+                decoration: const InputDecoration(labelText: 'Numéro Mobile Money', prefixIcon: Icon(LucideIcons.smartphone)),
                 validator: (v) => (v ?? '').replaceAll(RegExp(r'\D'), '').length < 9 ? 'Numéro invalide' : null,
               ),
             ],
@@ -229,7 +229,7 @@ class _PaySheetState extends State<_PaySheet> {
                 decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(12)),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 20),
+                    const Icon(LucideIcons.circleAlert, color: AppColors.danger, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -244,19 +244,19 @@ class _PaySheetState extends State<_PaySheet> {
             if (_channel == 'MOBILEMONEY') ...[
               const SizedBox(height: 12),
               const _Hint(
-                icon: Icons.account_balance_wallet_outlined,
+                icon: LucideIcons.wallet,
                 text:
                     "Vérifiez que votre solde couvre le montant et les frais de l'opérateur : "
                     "sans solde suffisant, aucune demande de confirmation n'est envoyée sur votre téléphone.",
               ),
             ],
             const SizedBox(height: 20),
-            BusyButton(label: 'Continuer', icon: Icons.lock_rounded, onPressed: _pay),
+            BusyButton(label: 'Continuer', icon: LucideIcons.lock, onPressed: _pay),
             const SizedBox(height: 12),
             const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.verified_user_rounded, size: 14, color: AppColors.muted),
+                Icon(LucideIcons.shieldCheck, size: 14, color: AppColors.muted),
                 SizedBox(width: 6),
                 Text('Paiement sécurisé par MaishaPay', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
               ],
@@ -329,7 +329,7 @@ class _PaySheetState extends State<_PaySheet> {
               width: 84,
               height: 84,
               decoration: BoxDecoration(color: ok ? AppColors.success : AppColors.danger, shape: BoxShape.circle),
-              child: Icon(ok ? Icons.check_rounded : Icons.close_rounded, color: Colors.white, size: 46),
+              child: Icon(ok ? LucideIcons.check : LucideIcons.x, color: Colors.white, size: 46),
             ),
           ),
           const SizedBox(height: 22),
@@ -353,7 +353,7 @@ class _PaySheetState extends State<_PaySheet> {
           else ...[
             if (_payment!.failureReason != null) ...[
               const SizedBox(height: 6),
-              _Hint(icon: Icons.info_outline_rounded, text: _payment!.failureReason!, danger: true),
+              _Hint(icon: LucideIcons.info, text: _payment!.failureReason!, danger: true),
             ],
             const SizedBox(height: 10),
             const Text(
@@ -365,7 +365,7 @@ class _PaySheetState extends State<_PaySheet> {
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
               onPressed: _backToForm,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(LucideIcons.refreshCw),
               label: const Text('Réessayer'),
             ),
           ],
@@ -417,10 +417,7 @@ class _MethodSwitch extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(13)),
       child: Row(
-        children: [
-          seg('MOBILEMONEY', 'Mobile Money', Icons.phone_iphone_rounded),
-          seg('CARD', 'Carte', Icons.credit_card_rounded),
-        ],
+        children: [seg('MOBILEMONEY', 'Mobile Money', LucideIcons.smartphone), seg('CARD', 'Carte', LucideIcons.creditCard)],
       ),
     );
   }
@@ -474,7 +471,7 @@ class _ProviderTile extends StatelessWidget {
                   color: selected ? AppColors.primary : Colors.transparent,
                   border: Border.all(color: selected ? AppColors.primary : AppColors.border, width: 2),
                 ),
-                child: selected ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
+                child: selected ? const Icon(LucideIcons.check, size: 14, color: Colors.white) : null,
               ),
             ],
           ),
@@ -566,13 +563,13 @@ class _NoPromptHelp extends StatelessWidget {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
                   onPressed: () => launchUrl(Uri(scheme: 'tel', path: code)),
-                  icon: const Icon(Icons.dialpad_rounded, size: 18),
+                  icon: const Icon(LucideIcons.grid3x3, size: 18),
                   label: Text('Voir mon solde ($code)'),
                 ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
                 onPressed: onRetry,
-                icon: const Icon(Icons.edit_rounded, size: 18),
+                icon: const Icon(LucideIcons.pencil, size: 18),
                 label: const Text('Modifier / réessayer'),
               ),
             ],

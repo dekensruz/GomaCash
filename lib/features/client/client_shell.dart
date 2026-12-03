@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/notifications.dart';
@@ -31,10 +32,10 @@ class ClientShell extends StatelessWidget {
               selectedIndex: shell.currentIndex,
               onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
               destinations: [
-                dest(Icons.home_outlined, Icons.home_rounded, 'Accueil', nc.unread),
-                dest(Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, 'Épargne', 0),
-                dest(Icons.request_quote_outlined, Icons.request_quote_rounded, 'Crédits', nc.count('due_installments')),
-                dest(Icons.person_outline_rounded, Icons.person_rounded, 'Profil', 0),
+                dest(LucideIcons.house, LucideIcons.house, 'Accueil', nc.unread),
+                dest(LucideIcons.wallet, LucideIcons.wallet, 'Épargne', 0),
+                dest(LucideIcons.handCoins, LucideIcons.handCoins, 'Crédits', nc.count('due_installments')),
+                dest(LucideIcons.user, LucideIcons.user, 'Profil', 0),
               ],
             ),
           );

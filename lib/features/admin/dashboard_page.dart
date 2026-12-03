@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
@@ -18,8 +19,8 @@ class DashboardPage extends StatelessWidget {
     return AdminPage(
       subtitle: 'Bonjour ${p.firstName}, voici l\'activité de Goma Cash aujourd\'hui.',
       actions: [
-        HeaderButton(label: 'Caisse', icon: Icons.point_of_sale_rounded, onPressed: () => context.go('/admin/cash')),
-        HeaderButton(label: 'Rapports', icon: Icons.insights_rounded, primary: true, onPressed: () => context.go('/admin/stats')),
+        HeaderButton(label: 'Caisse', icon: LucideIcons.calculator, onPressed: () => context.go('/admin/cash')),
+        HeaderButton(label: 'Rapports', icon: LucideIcons.chartLine, primary: true, onPressed: () => context.go('/admin/stats')),
       ],
       child: AsyncView<(Map<String, dynamic>, List<Map<String, dynamic>>)>(
         load: () async => (await Api.dashboard(), await Api.overdueInstallments()),
@@ -28,10 +29,10 @@ class DashboardPage extends StatelessWidget {
           final overdue = data.$2;
           num n(String k) => (s[k] as num?) ?? 0;
           final tasks = [
-            (Icons.person_add_alt_1_rounded, AppColors.primary, 'Adhésions à valider', n('members_pending'), '/admin/members'),
-            (Icons.assignment_rounded, AppColors.warning, 'Demandes de crédit', n('loans_pending'), '/admin/loans'),
-            (Icons.account_balance_rounded, AppColors.info, 'Crédits à décaisser', n('loans_approved'), '/admin/loans'),
-            (Icons.warning_amber_rounded, AppColors.danger, 'Crédits en retard', n('overdue_count'), '/admin/loans'),
+            (LucideIcons.userPlus, AppColors.primary, 'Adhésions à valider', n('members_pending'), '/admin/members'),
+            (LucideIcons.clipboardList, AppColors.warning, 'Demandes de crédit', n('loans_pending'), '/admin/loans'),
+            (LucideIcons.landmark, AppColors.info, 'Crédits à décaisser', n('loans_approved'), '/admin/loans'),
+            (LucideIcons.triangleAlert, AppColors.danger, 'Crédits en retard', n('overdue_count'), '/admin/loans'),
           ];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -43,13 +44,13 @@ class DashboardPage extends StatelessWidget {
                     label: 'Épargne collectée',
                     value: money(n('savings_usd'), 'USD'),
                     sub: money(n('savings_cdf'), 'CDF'),
-                    icon: Icons.account_balance_wallet_rounded,
+                    icon: LucideIcons.wallet,
                   ),
                   KpiCard(
                     label: 'Encours de crédit',
                     value: money(n('outstanding_usd'), 'USD'),
                     sub: '${n('loans_active')} crédits · ${money(n('outstanding_cdf'), 'CDF')}',
-                    icon: Icons.trending_up_rounded,
+                    icon: LucideIcons.trendingUp,
                     color: AppColors.info,
                     onTap: () => context.go('/admin/loans'),
                   ),
@@ -57,14 +58,14 @@ class DashboardPage extends StatelessWidget {
                     label: 'Impayés',
                     value: money(n('overdue_usd'), 'USD'),
                     sub: money(n('overdue_cdf'), 'CDF'),
-                    icon: Icons.warning_amber_rounded,
+                    icon: LucideIcons.triangleAlert,
                     color: AppColors.danger,
                   ),
                   KpiCard(
                     label: 'Membres actifs',
                     value: '${n('members_active')}',
                     sub: '${n('members_pending')} en attente',
-                    icon: Icons.people_rounded,
+                    icon: LucideIcons.users,
                     color: AppColors.success,
                     onTap: () => context.go('/admin/members'),
                   ),
@@ -87,7 +88,7 @@ class DashboardPage extends StatelessWidget {
                           ),
                           count > 0
                               ? CountPill(count.toInt(), color: color)
-                              : const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 20),
+                              : const Icon(LucideIcons.circleCheck, color: AppColors.success, size: 20),
                         ],
                       ),
                     ),
@@ -102,7 +103,7 @@ class DashboardPage extends StatelessWidget {
               if (overdue.isEmpty)
                 const AppCard(
                   child: EmptyState(
-                    icon: Icons.celebration_rounded,
+                    icon: LucideIcons.partyPopper,
                     title: 'Aucun retard',
                     message: 'Tous les remboursements sont à jour.',
                   ),

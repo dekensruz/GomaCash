@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -29,7 +30,6 @@ class Exporter {
 
   // ------------------------------------------------------------- PDF
   static const _navy = PdfColor.fromInt(0xFF0A2540);
-  static const _primary = PdfColor.fromInt(0xFF635BFF);
   static const _muted = PdfColor.fromInt(0xFF8792A2);
   static const _border = PdfColor.fromInt(0xFFE3E8EE);
   static const _bg = PdfColor.fromInt(0xFFF6F9FC);
@@ -47,6 +47,7 @@ class Exporter {
     List<PdfSection> sections = const [],
   }) async {
     final doc = pw.Document(title: title, author: 'Goma Cash');
+    final logo = pw.MemoryImage((await rootBundle.load('assets/branding/logo.png')).buffer.asUint8List());
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
@@ -71,16 +72,7 @@ class Exporter {
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.center,
             children: [
-              pw.Container(
-                width: 26,
-                height: 26,
-                decoration: pw.BoxDecoration(color: _primary, borderRadius: pw.BorderRadius.circular(7)),
-                alignment: pw.Alignment.center,
-                child: pw.Text(
-                  'G',
-                  style: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 14),
-                ),
-              ),
+              pw.Image(logo, width: 30, height: 30),
               pw.SizedBox(width: 8),
               pw.Text(
                 'Goma Cash',

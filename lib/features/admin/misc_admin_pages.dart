@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/export/exporter.dart';
 import '../../core/format.dart';
+import '../../core/modals.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api.dart';
@@ -19,12 +21,12 @@ class ProductsPage extends StatelessWidget {
     return AdminPage(
       subtitle: 'Définissez les conditions des crédits proposés aux membres.',
       actions: [
-        HeaderButton(label: 'Nouveau produit', icon: Icons.add_rounded, primary: true, onPressed: () => _edit(context, null)),
+        HeaderButton(label: 'Nouveau produit', icon: LucideIcons.plus, primary: true, onPressed: () => _edit(context, null)),
       ],
       child: AsyncView<List<LoanProduct>>(
         load: () => Api.products(onlyActive: false),
         builder: (context, products, _) => products.isEmpty
-            ? const EmptyState(icon: Icons.inventory_2_outlined, title: 'Aucun produit')
+            ? const EmptyState(icon: LucideIcons.package, title: 'Aucun produit')
             : ResponsiveGrid(
                 minWidth: 320,
                 children: [
@@ -36,7 +38,7 @@ class ProductsPage extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              IconTile(Icons.inventory_2_rounded, color: p.isActive ? AppColors.primary : AppColors.muted),
+                              IconTile(LucideIcons.package, color: p.isActive ? AppColors.primary : AppColors.muted),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
@@ -120,92 +122,94 @@ class ProductsPage extends StatelessWidget {
       ],
     );
 
-    final saved = await showDialog<bool>(
-      context: context,
+    final saved = await showAppModal<bool>(
+      context,
+      title: p == null ? 'Nouveau produit' : 'Modifier le produit',
+      subtitle: 'Conditions proposées aux membres lors des demandes de crédit.',
+      icon: LucideIcons.package,
       builder: (c) => StatefulBuilder(
-        builder: (c, setState) => AlertDialog(
-          title: Text(p == null ? 'Nouveau produit' : 'Modifier le produit'),
-          content: SizedBox(
-            width: 480,
-            child: Form(
-              key: form,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+        builder: (c, setState) => Form(
+          key: form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'Nom'),
+                validator: requiredField,
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: desc,
+                decoration: const InputDecoration(labelText: 'Description'),
+                maxLines: 2,
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 'USD', label: Text('USD')),
+                  ButtonSegment(value: 'CDF', label: Text('CDF')),
+                ],
+                selected: {currency},
+                onSelectionChanged: (s) => setState(() => currency = s.first),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: rate,
+                decoration: const InputDecoration(labelText: 'Taux mensuel (%)'),
+                validator: numv,
+              ),
+              const SizedBox(height: 10),
+              pair(minA, 'Montant min', maxA, 'Montant max'),
+              const SizedBox(height: 10),
+              pair(minM, 'Durée min (mois)', maxM, 'Durée max (mois)'),
+              const SizedBox(height: 10),
+              pair(fee, 'Frais de dossier (%)', sav, 'Épargne requise (%)'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Produit actif', style: TextStyle(fontWeight: FontWeight.w600)),
+                value: active,
+                onChanged: (v) => setState(() => active = v),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: Row(
                   children: [
-                    TextFormField(
-                      controller: name,
-                      decoration: const InputDecoration(labelText: 'Nom'),
-                      validator: requiredField,
+                    Expanded(
+                      child: OutlinedButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
                     ),
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: desc,
-                      decoration: const InputDecoration(labelText: 'Description'),
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 12),
-                    SegmentedButton<String>(
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: 'USD', label: Text('USD')),
-                        ButtonSegment(value: 'CDF', label: Text('CDF')),
-                      ],
-                      selected: {currency},
-                      onSelectionChanged: (s) => setState(() => currency = s.first),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: rate,
-                      decoration: const InputDecoration(labelText: 'Taux mensuel (%)'),
-                      validator: numv,
-                    ),
-                    const SizedBox(height: 10),
-                    pair(minA, 'Montant min', maxA, 'Montant max'),
-                    const SizedBox(height: 10),
-                    pair(minM, 'Durée min (mois)', maxM, 'Durée max (mois)'),
-                    const SizedBox(height: 10),
-                    pair(fee, 'Frais de dossier (%)', sav, 'Épargne requise (%)'),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Produit actif', style: TextStyle(fontWeight: FontWeight.w600)),
-                      value: active,
-                      onChanged: (v) => setState(() => active = v),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () async {
+                          if (!form.currentState!.validate()) return;
+                          final ok = await runAction(
+                            c,
+                            () => Api.saveProduct(p?.id, {
+                              'name': name.text.trim(),
+                              'description': desc.text.trim().isEmpty ? null : desc.text.trim(),
+                              'currency': currency,
+                              'monthly_rate': d(rate),
+                              'min_amount': d(minA),
+                              'max_amount': d(maxA),
+                              'min_months': d(minM).round(),
+                              'max_months': d(maxM).round(),
+                              'fee_percent': d(fee),
+                              'min_savings_percent': d(sav),
+                              'is_active': active,
+                            }),
+                          );
+                          if (ok && c.mounted) Navigator.pop(c, true);
+                        },
+                        child: const Text('Enregistrer'),
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
+            ],
           ),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-              onPressed: () async {
-                if (!form.currentState!.validate()) return;
-                final ok = await runAction(
-                  c,
-                  () => Api.saveProduct(p?.id, {
-                    'name': name.text.trim(),
-                    'description': desc.text.trim().isEmpty ? null : desc.text.trim(),
-                    'currency': currency,
-                    'monthly_rate': d(rate),
-                    'min_amount': d(minA),
-                    'max_amount': d(maxA),
-                    'min_months': d(minM).round(),
-                    'max_months': d(maxM).round(),
-                    'fee_percent': d(fee),
-                    'min_savings_percent': d(sav),
-                    'is_active': active,
-                  }),
-                );
-                if (ok && c.mounted) Navigator.pop(c, true);
-              },
-              child: const Text('Enregistrer'),
-            ),
-          ],
         ),
       ),
     );
@@ -275,7 +279,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     return AdminPage(
       scroll: false,
       subtitle: 'Journal de toutes les opérations et des paiements MaishaPay.',
-      actions: [HeaderButton(label: 'Exporter Excel', icon: Icons.download_rounded, onPressed: _export)],
+      actions: [HeaderButton(label: 'Exporter Excel', icon: LucideIcons.download, onPressed: _export)],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -302,7 +306,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 ? AsyncView<List<Payment>>(
                     load: () => Api.payments(limit: 200),
                     builder: (context, items, _) => items.isEmpty
-                        ? const EmptyState(icon: Icons.phone_iphone_rounded, title: 'Aucun paiement')
+                        ? const EmptyState(icon: LucideIcons.smartphone, title: 'Aucun paiement')
                         : AppCard(
                             padding: EdgeInsets.zero,
                             child: ListView.separated(
@@ -342,7 +346,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     key: ValueKey(_type),
                     load: () => Api.allTransactions(type: _type, limit: 200),
                     builder: (context, txns, _) => txns.isEmpty
-                        ? const EmptyState(icon: Icons.receipt_long_outlined, title: 'Aucune opération')
+                        ? const EmptyState(icon: LucideIcons.receiptText, title: 'Aucune opération')
                         : AppCard(
                             padding: EdgeInsets.zero,
                             child: ListView.separated(
@@ -417,9 +421,9 @@ class _BroadcastPageState extends State<BroadcastPage> {
                   runSpacing: 8,
                   children: [
                     for (final (k, l, i, c) in [
-                      ('push', 'Push', Icons.notifications_active_rounded, AppColors.warning),
-                      ('whatsapp', 'WhatsApp', Icons.chat_rounded, const Color(0xFF25D366)),
-                      ('email', 'E-mail', Icons.mail_rounded, AppColors.info),
+                      ('push', 'Push', LucideIcons.bellRing, AppColors.warning),
+                      ('whatsapp', 'WhatsApp', LucideIcons.messageCircle, const Color(0xFF25D366)),
+                      ('email', 'E-mail', LucideIcons.mail, AppColors.info),
                     ])
                       FilterChip(
                         avatar: Icon(i, size: 18, color: c),
@@ -437,7 +441,7 @@ class _BroadcastPageState extends State<BroadcastPage> {
                 const SizedBox(height: 22),
                 BusyButton(
                   label: 'Envoyer l\'annonce',
-                  icon: Icons.send_rounded,
+                  icon: LucideIcons.send,
                   onPressed: () async {
                     if (!_form.currentState!.validate()) return;
                     if (!await confirm(context, 'Envoyer à tous les membres ?', _title.text, ok: 'Envoyer')) return;

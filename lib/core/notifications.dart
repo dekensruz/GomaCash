@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:workmanager/workmanager.dart';
@@ -11,6 +12,7 @@ import 'package:workmanager/workmanager.dart';
 import '../data/api.dart';
 import '../models/models.dart';
 import 'config.dart';
+import 'modals.dart';
 
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -189,18 +191,7 @@ class NotificationCenter extends ChangeNotifier {
   void _notify(AppNotification n) {
     _show(n).catchError((_) {});
     // En plus de la notification système, un bandeau dans l'app
-    scaffoldMessengerKey.currentState?.showSnackBar(
-      SnackBar(
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-          ],
-        ),
-      ),
-    );
+    showToast(n.title, description: n.body, icon: LucideIcons.bellRing, error: n.type == 'overdue' || n.type == 'payment');
   }
 
   Future<void> _loadCounts() async {

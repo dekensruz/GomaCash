@@ -1,31 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/session.dart';
+import '../../core/modals.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api.dart';
 
+/// Logo Goma Cash. Sur fond sombre ([light]), il est posé sur une pastille blanche
+/// pour rester lisible.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 44, this.light = false});
   final double size;
   final bool light;
 
+  static const asset = 'assets/branding/logo.png';
+
   @override
   Widget build(BuildContext context) {
+    final image = Image.asset(asset, width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
+    if (!light) return image;
     return Container(
       width: size,
       height: size,
+      padding: EdgeInsets.all(size * 0.12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.primary, Color(0xFF8B7BFF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(size * 0.3),
-        boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 16, offset: const Offset(0, 6))],
       ),
-      child: Icon(Icons.bolt_rounded, color: Colors.white, size: size * 0.6),
+      child: Image.asset(asset, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
     );
   }
 }
@@ -39,7 +45,7 @@ class BrandLogo extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      BrandMark(size: size),
+      BrandMark(size: size, light: light),
       const SizedBox(width: 10),
       Text(
         'Goma Cash',
@@ -82,7 +88,7 @@ class _AuthScaffold extends StatelessWidget {
                       side: const BorderSide(color: AppColors.border),
                     ),
                     onPressed: () => context.canPop() ? context.pop() : context.go('/login'),
-                    icon: const Icon(Icons.arrow_back_rounded, color: AppColors.text),
+                    icon: const Icon(LucideIcons.arrowLeft, color: AppColors.text),
                   ),
                 )
               else if (!wide)
@@ -181,9 +187,23 @@ class _BrandPanel extends StatelessWidget {
 class SplashPage extends StatelessWidget {
   const SplashPage({super.key});
   @override
-  Widget build(BuildContext context) => const Scaffold(
-    backgroundColor: AppColors.navy,
-    body: Center(child: BrandLogo(light: true, size: 52)),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.surface,
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const BrandMark(size: 96)
+              .animate(onPlay: (c) => c.repeat(reverse: true))
+              .scaleXY(begin: 0.94, end: 1.04, duration: 900.ms, curve: Curves.easeInOut),
+          const SizedBox(height: 18),
+          const Text(
+            'Goma Cash',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: AppColors.text),
+          ).animate().fadeIn(duration: 400.ms),
+        ],
+      ),
+    ),
   );
 }
 
@@ -220,7 +240,7 @@ class _LoginPageState extends State<LoginPage> {
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(labelText: 'Adresse e-mail', prefixIcon: Icon(Icons.alternate_email_rounded)),
+                  decoration: const InputDecoration(labelText: 'Adresse e-mail', prefixIcon: Icon(LucideIcons.atSign)),
                   validator: requiredField,
                 ),
                 const SizedBox(height: 14),
@@ -231,9 +251,9 @@ class _LoginPageState extends State<LoginPage> {
                   onFieldSubmitted: (_) => _submit(),
                   decoration: InputDecoration(
                     labelText: 'Mot de passe',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
+                    prefixIcon: const Icon(LucideIcons.lock),
                     suffixIcon: IconButton(
-                      icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                      icon: Icon(_hide ? LucideIcons.eye : LucideIcons.eyeOff),
                       onPressed: () => setState(() => _hide = !_hide),
                     ),
                   ),
@@ -295,17 +315,12 @@ class _RegisterPageState extends State<RegisterPage> {
         phone: _phone.text.replaceAll(' ', ''),
       );
       if (r.session == null && mounted) {
-        await showDialog(
-          context: context,
-          builder: (c) => AlertDialog(
-            icon: const IconTile(Icons.mark_email_read_outlined, size: 52),
-            title: const Text('Vérifiez vos e-mails'),
-            content: Text(
-              'Un lien de confirmation a été envoyé à ${_email.text}. Confirmez votre adresse puis connectez-vous.',
-              textAlign: TextAlign.center,
-            ),
-            actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Compris'))],
-          ),
+        await showAppModal(
+          context,
+          title: 'Vérifiez vos e-mails',
+          subtitle: 'Un lien de confirmation a été envoyé à ${_email.text}. Confirmez votre adresse puis connectez-vous.',
+          icon: LucideIcons.mailCheck,
+          builder: (c) => FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Compris')),
         );
         if (mounted) context.go('/login');
       }
@@ -326,7 +341,7 @@ class _RegisterPageState extends State<RegisterPage> {
               TextFormField(
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline_rounded)),
+                decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(LucideIcons.user)),
                 validator: requiredField,
               ),
               const SizedBox(height: 14),
@@ -335,7 +350,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Téléphone WhatsApp',
-                  prefixIcon: Icon(Icons.phone_iphone_rounded),
+                  prefixIcon: Icon(LucideIcons.smartphone),
                   helperText: 'Pour vos notifications WhatsApp et le Mobile Money',
                 ),
                 validator: (v) => (v ?? '').replaceAll(RegExp(r'\D'), '').length < 9 ? 'Numéro invalide' : null,
@@ -344,7 +359,7 @@ class _RegisterPageState extends State<RegisterPage> {
               TextFormField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Adresse e-mail', prefixIcon: Icon(Icons.alternate_email_rounded)),
+                decoration: const InputDecoration(labelText: 'Adresse e-mail', prefixIcon: Icon(LucideIcons.atSign)),
                 validator: (v) => (v ?? '').contains('@') ? null : 'E-mail invalide',
               ),
               const SizedBox(height: 14),
@@ -353,9 +368,9 @@ class _RegisterPageState extends State<RegisterPage> {
                 obscureText: _hide,
                 decoration: InputDecoration(
                   labelText: 'Mot de passe',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  prefixIcon: const Icon(LucideIcons.lock),
                   suffixIcon: IconButton(
-                    icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    icon: Icon(_hide ? LucideIcons.eye : LucideIcons.eyeOff),
                     onPressed: () => setState(() => _hide = !_hide),
                   ),
                 ),
@@ -397,7 +412,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(labelText: 'Adresse e-mail', prefixIcon: Icon(Icons.alternate_email_rounded)),
+          decoration: const InputDecoration(labelText: 'Adresse e-mail', prefixIcon: Icon(LucideIcons.atSign)),
         ),
         const SizedBox(height: 22),
         BusyButton(
@@ -440,7 +455,7 @@ class PendingPage extends StatelessWidget {
                   children: [
                     Center(
                       child: IconTile(
-                        suspended ? Icons.block_rounded : Icons.hourglass_top_rounded,
+                        suspended ? LucideIcons.ban : LucideIcons.hourglass,
                         color: suspended ? AppColors.danger : AppColors.primary,
                         size: 72,
                       ),
@@ -474,7 +489,7 @@ class PendingPage extends StatelessWidget {
                                       radius: 13,
                                       backgroundColor: done ? AppColors.success : AppColors.bg,
                                       child: done
-                                          ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                                          ? const Icon(LucideIcons.check, size: 15, color: Colors.white)
                                           : Text(
                                               '${i + 1}',
                                               style: const TextStyle(
@@ -515,7 +530,7 @@ class PendingPage extends StatelessWidget {
                     const SizedBox(height: 28),
                     OutlinedButton.icon(
                       onPressed: () => AppSession.instance.reload(),
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const Icon(LucideIcons.refreshCw),
                       label: const Text('Actualiser'),
                     ),
                     const SizedBox(height: 8),
@@ -537,7 +552,7 @@ class NotConfiguredPage extends StatelessWidget {
   Widget build(BuildContext context) => const MaterialApp(
     home: Scaffold(
       body: EmptyState(
-        icon: Icons.settings_outlined,
+        icon: LucideIcons.settings,
         title: 'Configuration manquante',
         message: 'Lancez l\'application avec :\nflutter run --dart-define-from-file=env.json',
       ),

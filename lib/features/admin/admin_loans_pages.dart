@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/export/exporter.dart';
 import '../../core/format.dart';
+import '../../core/modals.dart';
 import '../../core/notifications.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -110,8 +112,8 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
       scroll: false,
       subtitle: 'Analysez les demandes, décaissez et suivez les remboursements.',
       actions: [
-        HeaderButton(label: 'Excel', icon: Icons.table_chart_outlined, onPressed: () => _export('csv')),
-        HeaderButton(label: 'PDF', icon: Icons.picture_as_pdf_outlined, onPressed: () => _export('pdf')),
+        HeaderButton(label: 'Excel', icon: LucideIcons.sheet, onPressed: () => _export('csv')),
+        HeaderButton(label: 'PDF', icon: LucideIcons.fileText, onPressed: () => _export('pdf')),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -131,7 +133,7 @@ class _AdminLoansPageState extends State<AdminLoansPage> {
               load: () => Api.loans(statuses: _tabs[_tab].$2),
               builder: (context, loans, reload) => loans.isEmpty
                   ? const EmptyState(
-                      icon: Icons.inbox_rounded,
+                      icon: LucideIcons.inbox,
                       title: 'Rien à afficher',
                       message: 'Aucun crédit dans cette catégorie.',
                     )
@@ -174,7 +176,7 @@ class AdminLoanDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPage(
-      actions: [HeaderButton(label: 'Crédits', icon: Icons.arrow_back_rounded, onPressed: () => context.go('/admin/loans'))],
+      actions: [HeaderButton(label: 'Crédits', icon: LucideIcons.arrowLeft, onPressed: () => context.go('/admin/loans'))],
       child: AsyncView<(Loan, List<Installment>, List<LoanDocument>, List<SavingsAccount>, List<Loan>)>(
         load: () async {
           final loan = await Api.loan(id);
@@ -226,7 +228,7 @@ class AdminLoanDetailPage extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                        const Icon(LucideIcons.chevronRight, color: AppColors.muted),
                       ],
                     ),
                     const Divider(height: 28),
@@ -277,25 +279,28 @@ class _Decision extends StatelessWidget {
 
   Future<String?> _askNote(BuildContext context, String title, {bool required = false}) async {
     final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 400,
-          child: TextField(
+    final ok = await showAppModal<bool>(
+      context,
+      title: title,
+      subtitle: required ? 'Le motif est envoyé au membre par push, WhatsApp et e-mail.' : 'Le membre est notifié immédiatement.',
+      icon: required ? LucideIcons.circleX : LucideIcons.circleCheck,
+      iconColor: required ? AppColors.danger : AppColors.success,
+      builder: (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
             controller: ctrl,
             maxLines: 3,
-            decoration: InputDecoration(labelText: required ? 'Motif (envoyé au membre)' : 'Note pour le membre (facultative)'),
+            autofocus: required,
+            decoration: InputDecoration(
+              labelText: required ? 'Motif du refus' : 'Note pour le membre (facultative)',
+              alignLabelWithHint: true,
+            ),
           ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: required ? AppColors.danger : null),
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Confirmer'),
+          ModalActions(
+            confirmLabel: required ? 'Refuser la demande' : 'Approuver',
+            danger: required,
+            onConfirm: () => Navigator.pop(c, true),
           ),
         ],
       ),
@@ -317,7 +322,7 @@ class _Decision extends StatelessWidget {
         buttons.add(
           HeaderButton(
             label: 'Mettre en analyse',
-            icon: Icons.manage_search_rounded,
+            icon: LucideIcons.fileSearch,
             onPressed: () => runAction(
               context,
               () => Api.reviewLoan(l.id, 'under_review', null),
@@ -329,7 +334,7 @@ class _Decision extends StatelessWidget {
       buttons.add(
         HeaderButton(
           label: 'Approuver',
-          icon: Icons.check_rounded,
+          icon: LucideIcons.check,
           primary: true,
           onPressed: () async {
             final note = await _askNote(context, 'Approuver ${l.loanNumber}');
@@ -352,7 +357,7 @@ class _Decision extends StatelessWidget {
               await runAction(context, () => Api.reviewLoan(l.id, 'rejected', note), success: 'Demande refusée — membre notifié');
             }
           },
-          icon: const Icon(Icons.close_rounded, size: 18),
+          icon: const Icon(LucideIcons.x, size: 18),
           label: const Text('Refuser'),
         ),
       );
@@ -363,7 +368,7 @@ class _Decision extends StatelessWidget {
       buttons.add(
         HeaderButton(
           label: 'Décaisser ${money(l.amount, l.currency)}',
-          icon: Icons.account_balance_rounded,
+          icon: LucideIcons.landmark,
           primary: true,
           onPressed: () async {
             final date = await showDatePicker(
@@ -394,7 +399,7 @@ class _Decision extends StatelessWidget {
       buttons.add(
         HeaderButton(
           label: 'Encaisser',
-          icon: Icons.payments_rounded,
+          icon: LucideIcons.banknote,
           primary: true,
           onPressed: () async {
             final r = await askAmount(
@@ -419,7 +424,7 @@ class _Decision extends StatelessWidget {
       buttons.add(
         HeaderButton(
           label: 'Prélever sur l\'épargne',
-          icon: Icons.account_balance_wallet_outlined,
+          icon: LucideIcons.wallet,
           onPressed: () async {
             final r = await askAmount(
               context,

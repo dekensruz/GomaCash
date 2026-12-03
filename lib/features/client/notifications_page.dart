@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
@@ -27,7 +28,7 @@ class NotificationBell extends StatelessWidget {
         onPressed: () => context.push('/notifications'),
         icon: CountBadge(
           count: NotificationCenter.instance.unread,
-          child: Icon(Icons.notifications_none_rounded, color: light ? Colors.white : AppColors.text),
+          child: Icon(LucideIcons.bell, color: light ? Colors.white : AppColors.text),
         ),
       ),
     );
@@ -53,18 +54,18 @@ class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
 
   static (IconData, Color) _style(String type) => switch (type) {
-    'transaction' => (Icons.swap_vert_rounded, AppColors.success),
-    'payment' => (Icons.phone_iphone_rounded, AppColors.danger),
-    'loan' => (Icons.request_quote_rounded, AppColors.primary),
-    'reminder' => (Icons.event_rounded, AppColors.info),
-    'overdue' || 'staff_overdue' => (Icons.warning_amber_rounded, AppColors.danger),
-    'announcement' => (Icons.campaign_rounded, AppColors.warning),
-    'account' => (Icons.verified_user_rounded, AppColors.success),
-    'staff_member' => (Icons.person_add_alt_1_rounded, AppColors.primary),
-    'staff_loan' => (Icons.assignment_rounded, AppColors.warning),
-    'staff_payment' => (Icons.payments_rounded, AppColors.success),
-    'staff_cash' => (Icons.point_of_sale_rounded, AppColors.danger),
-    _ => (Icons.notifications_rounded, AppColors.muted),
+    'transaction' => (LucideIcons.arrowUpDown, AppColors.success),
+    'payment' => (LucideIcons.smartphone, AppColors.danger),
+    'loan' => (LucideIcons.handCoins, AppColors.primary),
+    'reminder' => (LucideIcons.calendarClock, AppColors.info),
+    'overdue' || 'staff_overdue' => (LucideIcons.triangleAlert, AppColors.danger),
+    'announcement' => (LucideIcons.megaphone, AppColors.warning),
+    'account' => (LucideIcons.shieldCheck, AppColors.success),
+    'staff_member' => (LucideIcons.userPlus, AppColors.primary),
+    'staff_loan' => (LucideIcons.clipboardList, AppColors.warning),
+    'staff_payment' => (LucideIcons.banknote, AppColors.success),
+    'staff_cash' => (LucideIcons.calculator, AppColors.danger),
+    _ => (LucideIcons.bell, AppColors.muted),
   };
 
   @override
@@ -75,7 +76,7 @@ class NotificationsPage extends StatelessWidget {
         actions: [
           TextButton.icon(
             onPressed: () => runAction(context, Api.markAllRead),
-            icon: const Icon(Icons.done_all_rounded, size: 18),
+            icon: const Icon(LucideIcons.checkCheck, size: 18),
             label: const Text('Tout lire'),
           ),
           const SizedBox(width: 8),
@@ -86,11 +87,7 @@ class NotificationsPage extends StatelessWidget {
         builder: (context, _) {
           final items = NotificationCenter.instance.items;
           if (items.isEmpty) {
-            return const EmptyState(
-              icon: Icons.notifications_none_rounded,
-              title: 'Aucune notification',
-              message: 'Vous êtes à jour.',
-            );
+            return const EmptyState(icon: LucideIcons.bell, title: 'Aucune notification', message: 'Vous êtes à jour.');
           }
           final today = DateTime.now();
           bool isToday(DateTime d) {

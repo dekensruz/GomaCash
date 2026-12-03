@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/export/exporter.dart';
 import '../../core/format.dart';
+import '../../core/modals.dart';
 import '../../core/notifications.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -56,10 +58,10 @@ class _MembersPageState extends State<MembersPage> {
       scroll: false,
       subtitle: 'Validez les adhésions, gérez les comptes et les opérations au guichet.',
       actions: [
-        HeaderButton(label: 'Exporter', icon: Icons.download_rounded, onPressed: _export),
+        HeaderButton(label: 'Exporter', icon: LucideIcons.download, onPressed: _export),
         HeaderButton(
           label: 'Inscrire un membre',
-          icon: Icons.person_add_alt_1_rounded,
+          icon: LucideIcons.userPlus,
           primary: true,
           onPressed: () => context.go('/admin/members/new'),
         ),
@@ -77,7 +79,7 @@ class _MembersPageState extends State<MembersPage> {
                 child: TextField(
                   decoration: const InputDecoration(
                     hintText: 'Rechercher un nom, un téléphone, un n°…',
-                    prefixIcon: Icon(Icons.search_rounded),
+                    prefixIcon: Icon(LucideIcons.search),
                     isDense: true,
                   ),
                   onSubmitted: (v) => setState(() {
@@ -110,7 +112,7 @@ class _MembersPageState extends State<MembersPage> {
               key: ValueKey(_key),
               load: () => Api.members(status: _status, search: _search),
               builder: (context, members, reload) => members.isEmpty
-                  ? const EmptyState(icon: Icons.people_outline_rounded, title: 'Aucun membre trouvé')
+                  ? const EmptyState(icon: LucideIcons.users, title: 'Aucun membre trouvé')
                   : AppCard(
                       padding: EdgeInsets.zero,
                       child: Column(
@@ -259,7 +261,7 @@ class MemberDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPage(
-      actions: [HeaderButton(label: 'Membres', icon: Icons.arrow_back_rounded, onPressed: () => context.go('/admin/members'))],
+      actions: [HeaderButton(label: 'Membres', icon: LucideIcons.arrowLeft, onPressed: () => context.go('/admin/members'))],
       child: AsyncView<_MemberData>(
         load: _load,
         builder: (context, d, _) {
@@ -291,7 +293,7 @@ class MemberDetailPage extends StatelessWidget {
                     if (m.status != 'active')
                       HeaderButton(
                         label: 'Valider l\'adhésion',
-                        icon: Icons.verified_rounded,
+                        icon: LucideIcons.badgeCheck,
                         primary: true,
                         onPressed: () => runAction(
                           context,
@@ -314,7 +316,7 @@ class MemberDetailPage extends StatelessWidget {
                             await runAction(context, () => Api.setMemberStatus(m.id, 'suspended'), success: 'Membre suspendu');
                           }
                         },
-                        icon: const Icon(Icons.block_rounded, size: 18),
+                        icon: const Icon(LucideIcons.ban, size: 18),
                         label: const Text('Suspendre'),
                       ),
                     if (me.isAdmin && m.id != me.id)
@@ -326,7 +328,7 @@ class MemberDetailPage extends StatelessWidget {
                             PopupMenuItem(value: r.key, enabled: r.key != m.role, child: Text(r.value)),
                         ],
                         child: IgnorePointer(
-                          child: HeaderButton(label: 'Rôle', icon: Icons.admin_panel_settings_outlined, onPressed: () {}),
+                          child: HeaderButton(label: 'Rôle', icon: LucideIcons.userCog, onPressed: () {}),
                         ),
                       ),
                   ],
@@ -356,10 +358,7 @@ class MemberDetailPage extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              IconTile(
-                                Icons.account_balance_wallet_rounded,
-                                color: a.currency == 'USD' ? AppColors.primary : AppColors.success,
-                              ),
+                              IconTile(LucideIcons.wallet, color: a.currency == 'USD' ? AppColors.primary : AppColors.success),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -383,18 +382,18 @@ class MemberDetailPage extends StatelessWidget {
                             children: [
                               HeaderButton(
                                 label: 'Dépôt',
-                                icon: Icons.south_west_rounded,
+                                icon: LucideIcons.arrowDownLeft,
                                 primary: true,
                                 onPressed: m.isActive ? () => _movement(context, a, deposit: true) : null,
                               ),
                               HeaderButton(
                                 label: 'Retrait',
-                                icon: Icons.north_east_rounded,
+                                icon: LucideIcons.arrowUpRight,
                                 onPressed: m.isActive ? () => _movement(context, a, deposit: false) : null,
                               ),
                               HeaderButton(
                                 label: 'Relevé',
-                                icon: Icons.download_rounded,
+                                icon: LucideIcons.download,
                                 onPressed: () => exportStatement(context, a, memberName: m.displayName),
                               ),
                             ],
@@ -531,7 +530,7 @@ class _NewMemberPageState extends State<NewMemberPage> {
   Widget build(BuildContext context) {
     return AdminPage(
       subtitle: 'Pour les membres sans smartphone. Un mot de passe temporaire est généré.',
-      actions: [HeaderButton(label: 'Membres', icon: Icons.arrow_back_rounded, onPressed: () => context.go('/admin/members'))],
+      actions: [HeaderButton(label: 'Membres', icon: LucideIcons.arrowLeft, onPressed: () => context.go('/admin/members'))],
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620),
         child: Form(
@@ -592,7 +591,7 @@ class _NewMemberPageState extends State<NewMemberPage> {
                 const SizedBox(height: 16),
                 BusyButton(
                   label: 'Inscrire le membre',
-                  icon: Icons.person_add_alt_1_rounded,
+                  icon: LucideIcons.userPlus,
                   onPressed: () async {
                     if (!_form.currentState!.validate()) return;
                     await runAction(context, () async {
@@ -606,17 +605,27 @@ class _NewMemberPageState extends State<NewMemberPage> {
                         'activate': _activate,
                       });
                       if (!context.mounted) return;
-                      await showDialog(
-                        context: context,
-                        builder: (c) => AlertDialog(
-                          icon: const IconTile(Icons.check_circle_rounded, color: AppColors.success, size: 52),
-                          title: const Text('Membre inscrit'),
-                          content: SelectableText(
-                            'Identifiant : ${r['email']}\n'
-                            '${r['temporary_password'] != null ? 'Mot de passe temporaire : ${r['temporary_password']}' : ''}',
-                            textAlign: TextAlign.center,
-                          ),
-                          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+                      await showAppModal(
+                        context,
+                        title: 'Membre inscrit',
+                        subtitle: 'Communiquez ces identifiants au membre. Il pourra changer son mot de passe depuis son profil.',
+                        icon: LucideIcons.circleCheck,
+                        iconColor: AppColors.success,
+                        builder: (c) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
+                              child: SelectableText(
+                                'Identifiant : ${r['email']}\n'
+                                '${r['temporary_password'] != null ? 'Mot de passe temporaire : ${r['temporary_password']}' : ''}',
+                                style: const TextStyle(fontWeight: FontWeight.w600, height: 1.6),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Voir la fiche du membre')),
+                          ],
                         ),
                       );
                       if (context.mounted) context.go('/admin/members/${r['id']}');
